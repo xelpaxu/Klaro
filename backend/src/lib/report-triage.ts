@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readReportEvidence, reportRpc, type ReportStorage } from "./report-access";
+import { isGeminiEnabled } from "./service-mode";
 
 const findingsSchema = z.object({
   extractedText: z.string().max(2500),
@@ -42,6 +43,7 @@ async function analyze(context: ReportStorage, claim: z.infer<typeof claimSchema
     } });
   }
 
+  if (!await isGeminiEnabled()) return null;
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -69,7 +71,7 @@ async function analyze(context: ReportStorage, claim: z.infer<typeof claimSchema
 
 export async function triageReport(context: ReportStorage, reference: string, retry: boolean) {
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return;
+  if (!key || !await isGeminiEnabled()) return;
   const model = process.env.GEMINI_TRIAGE_MODEL ?? "gemini-3.1-flash-lite";
   try {
     const response = await reportRpc(context, "klaro_claim_triage", { report_reference: reference, retry });

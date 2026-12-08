@@ -31,6 +31,16 @@ To disable access, set the account's `enabled` column to `false` in `klaro_priva
 
 Triage sends incident text and any screenshot to Gemini after the report is saved. Use synthetic or redacted evidence when testing on the [Gemini free tier](https://ai.google.dev/gemini-api/docs/pricing). Quotas vary by project. Reviewers can process reports manually when triage is unavailable, and can retry a failed or interrupted run from the dashboard. AI findings and screenshots stay out of public payment-check responses. Both lookup endpoints continue to use only approved reports.
 
+## Backend service controls
+
+Apply the [service mode migration](supabase/migrations/20261210000500_service_mode.sql) in the configured Supabase project before deploying this backend version. The migration starts in Online mode. Open `/admin` on the backend origin, such as `https://klaro-api.vercel.app/admin`, and sign in with the same username and password used for moderation.
+
+- **Online** allows normal operation.
+- **AI off** blocks new Gemini calls for chat, report drafting, and triage. Exact GCash checks, manual reports, and human moderation remain available.
+- **Paused** returns `503 service_paused` from the API, including the marketplace endpoint. The backend operator dashboard and `/api/health` stay reachable. Requests already sent to Gemini may finish after applying the change.
+
+To stop the frontend from forwarding requests at all during a pause, set `KLARO_STATUS_SUPABASE_URL` and `KLARO_STATUS_SUPABASE_KEY` on the frontend deployment. Use the same Supabase project's URL and publishable (anon) key. The read-only RPC exposes the current mode. The backend enforces Paused mode even when frontend preflight is disabled.
+
 ## Chat history
 
 Run the [chat history migration](supabase/migrations/20261210000200_chat_history.sql) in the Supabase SQL Editor after the payment-check migration that creates the private schema. The backend uses the same Supabase URL, Supabase secret key, and Clerk settings as report submission.

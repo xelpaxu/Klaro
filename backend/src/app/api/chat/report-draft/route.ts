@@ -3,6 +3,7 @@ import { chatEventStream } from "@/lib/chat-event-stream";
 import { readChatInput } from "@/lib/chat-input";
 import { hasReportDraft, maskPaymentNumbers, reportInstructions } from "@/lib/kwago-chat";
 import { reply, reportContext, reportRpc } from "@/lib/report-access";
+import { isGeminiEnabled } from "@/lib/service-mode";
 
 export const maxDuration = 60;
 
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
       let draft: z.infer<typeof draftSchema> = {
         platform: "", details: "", questions: ["Where did it happen, and what did the other person ask you to do?"],
       };
-      if (key) {
+      if (key && await isGeminiEnabled()) {
         emit({ type: "status", step: "report_extract" });
         try {
           const model = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.5-flash-lite";

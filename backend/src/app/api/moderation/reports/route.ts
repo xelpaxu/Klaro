@@ -3,6 +3,7 @@ import { z } from "zod";
 import { readReportEvidence, reply, reportRpc } from "@/lib/report-access";
 import { moderatorContext } from "@/lib/moderation-auth";
 import { triageReport } from "@/lib/report-triage";
+import { isGeminiEnabled } from "@/lib/service-mode";
 
 export const maxDuration = 60;
 
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
       return reply({
         reports: reports.slice(0, 20),
         next: reports.length > 20 ? reports[19].id : null,
-        triageEnabled: Boolean(process.env.GEMINI_API_KEY),
+        triageEnabled: await isGeminiEnabled(),
       });
     }
   } catch {
@@ -68,7 +69,7 @@ export async function PATCH(request: Request) {
   const update = parsed.data;
 
   if (update.action === "triage") {
-    if (!process.env.GEMINI_API_KEY) return reply({ error: "triage_unavailable" }, 503);
+    if (!await isGeminiEnabled()) return reply({ error: "triage_unavailable" }, 503);
     after(() => triageReport(context, update.reference, true));
     return reply({ status: "scheduled" }, 202);
   }

@@ -1,6 +1,7 @@
 ﻿import { z } from "zod";
 import { allowPaymentCheck, checkPaymentNumber, paymentNumberSchema } from "./payment-check";
 import type { ImagePart } from "./chat-input";
+import { isGeminiEnabled } from "./service-mode";
 
 const directCheck = /^(?:check|verify|paki-?check)\s+(?:gcash\s+)?(?:number\s+)?([+\d][\d -]*)\s*\??$/i;
 const mobileNumber = /(?<!\d)(?:0|\+?63)[ -]?9(?:[ -]?\d){9}(?!\d)/g;
@@ -68,12 +69,14 @@ const tool = {
 };
 
 export class ChatModelError extends Error {}
+class AiPausedError extends ChatModelError {}
 
 async function generate(
   contents: Content[], allowTool: boolean, signal: AbortSignal,
 ): Promise<Content> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new ChatModelError("Kwago’s Gemini API key is missing. An exact GCash check still works.");
+  if (!await isGeminiEnabled()) throw new AiPausedError("Kwago’s AI assistance is paused.");
 
   const model = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.5-flash-lite";
   const response = await fetch(
@@ -181,7 +184,16 @@ export async function generateChatReply(
 
   const numbers = new Set((text.match(mobileNumber) ?? []).map((number) => paymentNumberSchema.parse(number)));
   update(images.length ? "Reviewing your screenshots…" : "Reviewing your message…");
-  let result = await generate(contents, true, signal);
+  let result;
+  try {
+    result = await generate(contents, true, signal);
+  } catch (error) {
+    if (!(error instanceof AiPausedError)) throw error;
+    return {
+      text: "Kwago’s AI assistance is paused. You can still check a GCash recipient by typing `check` followed by the number, or file a report manually in **My Reports**.",
+      finding: null,
+    };
+  }
   const calls = result.parts.flatMap(({ functionCall }) => functionCall ? [functionCall] : []);
   let finding: Finding | null = null;
   if (calls.length > 0) {
