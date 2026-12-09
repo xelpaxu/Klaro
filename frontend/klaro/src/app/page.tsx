@@ -1,22 +1,39 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import HeroComposer from "@/features/landing/hero-composer";
+import { LandingSections } from "@/features/landing/landing-sections";
+import SectionMotion from "@/components/section-motion";
+import SiteFooter from "@/features/landing/site-footer";
+import TeamSection from "@/features/landing/team-section";
+import SiteHeader from "@/features/landing/site-header";
+import styles from "@/features/landing/landing.module.css";
+
+export const metadata: Metadata = {
+  title: "Klaro | Make sense of suspicious messages and payments",
+  description: "Klaro helps you assess suspicious messages and payment requests, check reviewed scam reports, and share what happened.",
+};
 
 export default function KlaroLandingPage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-16 text-slate-900">
-      <div className="mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-3xl font-bold tracking-tight">Klaro</h1>
-        <p className="mt-3 text-slate-600">
-          Welcome to Klaro. Verify transactions and get help through Kwago Chat.
-        </p>
-        <div className="mt-6">
-          <Link
-            href="/chat"
-            className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            Open Kwago Chat
-          </Link>
-        </div>
-      </div>
-    </main>
+    <SectionMotion className={`${styles.site} klaro-surface`}>
+      <SiteHeader />
+
+      <main id="main" className={styles.main}>
+        <section className={styles.hero} aria-labelledby="landing-title">
+          <h1 id="landing-title" className={styles.heroTitle} aria-label="Klaro. Check suspicious requests before you act.">
+            <span className={styles.heroWord} aria-hidden="true">
+              {"KLARO".split("").map((letter) => <span key={letter} data-wordmark>{letter}</span>)}
+            </span>
+          </h1>
+          <p className={styles.lede} data-intro>
+            Klaro helps you make sense of suspicious messages, offers, and payment requests before you decide what to do next.
+          </p>
+          <HeroComposer />
+        </section>
+
+        <LandingSections />
+        <TeamSection />
+      </main>
+      <SiteFooter />
+    </SectionMotion>
   );
 }
