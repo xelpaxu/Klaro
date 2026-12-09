@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Klaro partner marketplace simulation
 
-## Getting Started
+This app demonstrates where Klaro could appear in an MSME checkout. The current simulation has a sample product listing and a mock GCash checkout with synthetic values. It displays a sample order and runs independently of the backend.
 
-First, run the development server:
+## Run locally
+
+From this directory:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3002](http://localhost:3002) for the listing, then select **Proceed to Checkout** to open `/checkout`. The current mockup requires no environment variables.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Partner API integration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The [Klaro partner endpoint](../../backend/README.md#payment-lookup-api) is implemented in the backend. The sample checkout's integration is a proposed next step:
 
-## Learn More
+1. Read the intended recipient from the marketplace's server-side order data.
+2. Call `POST /api/v1/payment-checks` from the marketplace server. Keep the partner bearer key on the server.
+3. Display a reviewed incident summary if the number matches. If the result is no match, indicate that the payment request remains unverified. Handle an unavailable check separately.
+4. For a recipient supplied through an external message, the marketplace could also compare it with the official recipient on the order. A mismatch can be flagged even when no report exists.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The existing screens demonstrate the placement of a mock payment flow. No payment is initiated by the simulation.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Import the same GitHub repository in a separate Next.js Vercel project and select `frontend/marketplace` as the root directory. After deploying, set `NEXT_PUBLIC_MARKETPLACE_URL` on the Klaro web project to the marketplace origin if you want the landing-page demo link to open it.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm run lint` or `npm run build` from this directory.

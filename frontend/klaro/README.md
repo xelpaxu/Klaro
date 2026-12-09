@@ -1,60 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Klaro web app
 
-## Getting Started
+Klaro's user-facing app handles sign-in, screenshot-assisted chat, payment checks, report submission, and moderation. It calls the [Klaro backend](../../backend/README.md) through same-origin API routes.
 
-Quick Check calls the Klaro backend through a same-origin route. Start the backend on port 3001 for local development. To use a different backend, set the server-side `KLARO_API_URL` in this app's environment to the backend origin.
+## Configure the environment
 
-### Sign-in and My Reports
+Create `frontend/klaro/.env.local`:
 
-Enable Google in your Clerk application's social connections settings. Under User & authentication → Email, enable email sign-up and sign-in using a verification code. Leave phone sign-in and the phone requirement disabled. Users can add an optional contact number after signing in.
-
-Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in this app's `.env.local`. Follow the [backend report setup](../../backend/README.md#report-submission) before testing submission.
-
-### Where to work
-
-| Area | Location |
-| --- | --- |
-| Landing page layout and section order | `src/app/page.tsx` |
-| Landing page sections, styles, and mascot | `src/features/landing/` |
-| Team heading, names, and portraits | `src/features/landing/team-content.ts` |
-| Shared UI | `src/components/` |
-| Kwago Chat | `src/app/chat/` and `src/features/chat/` |
-| Moderator dashboard | `src/app/moderation/`. Open `/moderation` using a configured moderator account. |
-| Quick Check, My Reports, and sign-in | `src/app/quick-check/`, `src/app/my-reports/`, and `src/app/sign-in/` |
-| API routes and static assets | `src/app/api/` and `public/` |
-
-To add individual portraits, put the images in `public/` and set each member's `photo` in `team-content.ts` to its URL path, such as `"/nicole.jpg"`. A card displays the member's initials while its `photo` is `null`.
-
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```dotenv
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_development_publishable_key
+CLERK_SECRET_KEY=your_clerk_development_secret
+KLARO_API_URL=http://localhost:3001
+KLARO_WEB_ORIGIN=http://localhost:3000
+NEXT_PUBLIC_MARKETPLACE_URL=http://localhost:3002
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Use a matching key pair from the same Clerk instance trusted by the backend. Enable email verification codes for sign-up and sign-in in Clerk. Configure Google in Clerk if you want to offer it. `NEXT_PUBLIC_MARKETPLACE_URL` is the origin of the optional marketplace app. The demo link defaults to the local marketplace on port `3002`.
 
-You can start editing the page by modifying `src/app/page.tsx`. The page auto-updates as you edit the file.
+## Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+From this directory:
 
-## Learn More
+```bash
+npm ci
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open [http://localhost:3000](http://localhost:3000). Start the backend on port `3001` for chat, payment checks, and reporting. If you're using a different frontend address, set `KLARO_WEB_ORIGIN` to that exact origin on both apps.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Pages and flows
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Path | Purpose |
+| --- | --- |
+| `/` | Landing page and chat composer |
+| `/sign-in` | Clerk email-code or configured social sign-in |
+| `/chat` | Kwago conversations, screenshot previews, checked payment results, and in-chat report drafts |
+| `/quick-check` | Check a GCash number directly |
+| `/my-reports` | File a report manually and track submissions |
+| `/moderation/sign-in` | Separate sign-in for moderator accounts provisioned in Supabase |
+| `/moderation` | Review queues, case evidence, and recorded decisions |
+| `/marketplace-demo` | Redirect to the configured marketplace checkout |
+
+On the landing page, **Ctrl+Alt+A** opens moderator sign-in. Use the [backend account setup](../../backend/README.md#4-load-demo-data-and-create-a-moderator) to provision a moderator.
+
+In Kwago Chat, paste or attach up to three PNG, JPEG, or WebP screenshots totaling 3 MB. Click a sent preview to enlarge it. Screenshot originals stay available for previews and draft evidence during the current tab session. Type a recipient number to confirm it for a payment lookup.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Use `frontend/klaro` as the Vercel project's root directory and choose the Next.js preset.
+2. Set `KLARO_API_URL` to your deployed backend origin. Set `KLARO_WEB_ORIGIN` to the exact public Klaro frontend origin, with no trailing slash, on both projects.
+3. Add the frontend's two Clerk keys to the correct Vercel environment. Production uses a matching production pair. This app supports Clerk's `/__clerk` proxy on the deployed `vercel.app` origin.
+4. Set `NEXT_PUBLIC_MARKETPLACE_URL` if you deployed the separate marketplace, then deploy or redeploy the frontend.
+5. Test `/sign-in` in a fresh browser session, open `/chat`, and run a lookup against a synthetic fixture. If Clerk's scripts load but its API returns a development-browser error, verify that the frontend deploy uses both keys from the same production instance.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm run lint` or `npm run build` from this directory.
