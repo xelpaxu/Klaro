@@ -1,0 +1,89 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border-inline-end: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.brand, .account, .composerFooter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand, .composerFooter { justify-content: space-between; }
+
+.tools { display: grid; gap: 0.5rem; }
+.tools a { color: var(--ink); }
+
+.history { flex: 1; min-width: 0; }
+.history h2, .history p { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.history p, .note, .welcome p { color: var(--muted); }
+.history ul, .messages { margin: 0; padding: 0; list-style: none; }
+.history ul { max-height: 45vh; overflow: auto; }
+
+.history button {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history button:hover, .history button[aria-current] { background: var(--accent-soft); }
+
+.main {
+  display: grid;
+  grid-template-rows: auto minmax(15rem, 1fr) auto;
+  min-width: 0;
+  height: 100dvh;
+  padding: 1.25rem clamp(1rem, 4vw, 3rem);
+}
+
+.header { font-weight: 750; }
+.thread { overflow: auto; padding-block: 1.5rem; }
+.thread, .composer { width: min(100%, 48rem); margin-inline: auto; }
+.welcome { display: grid; place-content: center; height: 100%; text-align: center; }
+.welcome h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 3rem); line-height: 1.08; }
+.welcome p { margin-top: 0.75rem; }
+
+.messages { display: grid; gap: 0.75rem; }
+.messages li {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.75rem 1rem;
+  border-radius: 1.1rem 1.1rem 0.25rem 1.1rem;
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.composer {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+  padding: 0.75rem;
+}
+
+.composer textarea { width: 100%; resize: vertical; }
+.note { margin: 0.5rem 0; font-size: 0.875rem; }
+.loading { padding: 2rem; }
+
+@media (max-width: 700px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .tools { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .history ul { max-height: 8rem; }
+  .main { height: auto; min-height: 65dvh; }
+}
