@@ -6,7 +6,9 @@ Quick Check calls the Klaro backend through a same-origin route. Start the backe
 
 ### Sign-in and My Reports
 
-Enable Google and Facebook in your Clerk application's Social connections settings. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in this app's `.env.local`. Follow the [backend report setup](../../backend/README.md#report-submission) before testing submission.
+Enable Google in your Clerk application's social connections settings. Under User & authentication → Email, enable email sign-up and sign-in using a verification code. Leave phone sign-in and the phone requirement disabled. Users can add an optional contact number after signing in.
+
+Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in this app's `.env.local`. Follow the [backend report setup](../../backend/README.md#report-submission) before testing submission.
 
 ### Where to work
 
@@ -17,6 +19,7 @@ Enable Google and Facebook in your Clerk application's Social connections settin
 | Team heading, names, and portraits | `src/features/landing/team-content.ts` |
 | Shared UI | `src/components/` |
 | Kwago Chat | `src/app/chat/` and `src/features/chat/` |
+| Moderator dashboard | `src/app/moderation/`. Open `/moderation` using a configured moderator account. |
 | Quick Check, My Reports, and sign-in | `src/app/quick-check/`, `src/app/my-reports/`, and `src/app/sign-in/` |
 | API routes and static assets | `src/app/api/` and `public/` |
 

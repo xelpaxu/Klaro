@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import styles from "./landing.module.css";
+import { chatImageTypes } from "./chat-images";
+import styles from "./kwago-composer.module.css";
 
 export default function ComposerMedia({
   onFiles,
@@ -100,11 +101,11 @@ export default function ComposerMedia({
 
   return (
     <div className={styles.mediaControls}>
-      <input ref={picker} type="file" hidden multiple onChange={(event) => {
+      <input ref={picker} type="file" accept={chatImageTypes.join(",")} hidden multiple onChange={(event) => {
         onFiles(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value = "";
       }} />
-      <button type="button" className={styles.mediaButton} aria-label="Attach files" title="Attach files" onClick={() => picker.current?.click()}>
+      <button type="button" className={styles.mediaButton} aria-label="Attach screenshots" title="Attach screenshots" onClick={() => picker.current?.click()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="m20 11-8 8a4 4 0 0 1-6-6l8-8a3 3 0 0 1 4 4l-8 8a1.5 1.5 0 0 1-2-2l7-7" />
         </svg>

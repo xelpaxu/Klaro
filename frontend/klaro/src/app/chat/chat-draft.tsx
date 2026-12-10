@@ -1,144 +1,552 @@
-﻿"use client";
+"use client";
 
 import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { ScanSearch, ShieldAlert } from "@/components/icons";
 import KlaroBrand from "@/components/klaro-brand";
 import ThemeToggle from "@/components/theme-toggle";
-import DraftAttachments from "@/features/chat/draft-attachments";
+import KwagoComposer from "@/features/chat/kwago-composer";
+import { isChatImage, recentChatImages } from "@/features/chat/chat-images";
+import { ScreenshotPreview } from "@/features/chat/draft-attachments";
+import ChatSkeleton, { ChatHistorySkeleton, ChatThreadSkeleton } from "./chat-skeleton";
+import { reportQuickReplies } from "@/features/chat/report-quick-replies";
 import {
   emptyDraftAttachments,
-  maxDraftLength,
   readAttachments,
   readDraft,
   subscribeToDraft,
   writeDraft,
 } from "@/features/chat/kwago-draft";
+import {
+  importLocalChats,
+  listChats,
+  listMessages,
+  streamChat,
+  type CheckResult,
+  type HistoryPage,
+  type LookupStep,
+  type ThreadPage,
+} from "@/features/chat/chat-history";
 import styles from "./chat.module.css";
+import LookupProgress from "./lookup-progress";
+import ChatReportDraft from "./chat-report-draft";
+import KwagoReply from "./kwago-reply";
+import { saveContactPhone } from "./contact-phone";
 
-type Conversation = { id: string; messages: string[] };
-
-function readHistory(key: string): Conversation[] {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "[]");
-  } catch {
-    return [];
+function PaymentFinding({ result }: { result: CheckResult }) {
+  if (result.status === "reviewed_report_match" || result.status === "no_reviewed_match") {
+    const report = result.status === "reviewed_report_match" ? result.report : null;
+    return (
+      <section className={styles.lookupCard} data-match={Boolean(report)} aria-label="Klaro payment lookup">
+        <div className={styles.lookupResult}>
+          <span className={styles.lookupIcon}><ScanSearch width={23} height={23} /></span>
+          <div>
+            <p>Klaro payment check</p>
+            <h3>{report ? "Recipient matched a reviewed report" : "No reviewed report matched"}</h3>
+          </div>
+        </div>
+        <dl className={styles.lookupRecipient}>
+          <dt>GCash recipient</dt>
+          <dd>{result.maskedPaymentNumber}</dd>
+        </dl>
+        {report && (
+          <div className={styles.lookupEvidence}>
+            <p><strong>What happened in the reviewed incident</strong></p>
+            <p>Reported on {report.sourcePlatform}</p>
+            <p>{report.summary}</p>
+          </div>
+        )}
+        <p className={styles.lookupGuidance}>
+          <ShieldAlert width={17} height={17} />
+          <span>{report ? "This match links the recipient number to an earlier report. Pause before paying." :
+            "Klaro found no approved report for this number. The request may still be risky."}</span>
+        </p>
+      </section>
+    );
   }
+  const messages = {
+    invalid_request: "Enter a valid Philippine mobile number.",
+    rate_limited: "Too many checks. Wait a moment and try again.",
+    check_unavailable: "Klaro couldn’t complete the check. Try again.",
+  };
+  return <p className={styles.finding}>{messages[result.status]}</p>;
 }
 
 export default function ChatWorkspace() {
   const { isLoaded, userId } = useAuth();
 
-  if (!isLoaded) return <main className={styles.loading}>Loading Kwago Chat…</main>;
+  if (!isLoaded) return <ChatSkeleton />;
   if (!userId) return <main className={styles.loading}><Link href="/sign-in">Sign in to chat</Link></main>;
 
   return <Chat key={userId} historyKey={`klaro-chat-history:${userId}`} />;
 }
 
+type OutgoingTurn = { threadId: string; messageId: string; text: string; images: File[] };
+
+function UserMessage({ text, images, onPreview }: {
+  text: string;
+  images?: readonly File[];
+  onPreview: (image: File) => void;
+}) {
+  return (
+    <>
+      {images && images.length > 0 && (
+        <ul className={styles.messageScreenshots} aria-label="Your attached screenshots">
+          {images.map((image, index) => (
+            <li key={index}>
+              <button type="button" className={styles.screenshotButton}
+                aria-label={`Preview screenshot ${index + 1}: ${image.name}`}
+                onClick={() => onPreview(image)}>
+                <ScreenshotPreview className={styles.messageScreenshot} file={image} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {text && <p className={styles.userMessage}><span className="sr-only">You: </span>{text}</p>}
+    </>
+  );
+}
+
 function Chat({ historyKey }: { historyKey: string }) {
-  const [history, setHistory] = useState(() => readHistory(historyKey));
+  const [history, setHistory] = useState<(HistoryPage & { query: string }) | null>(null);
+  const [thread, setThread] = useState<(ThreadPage & { id: string }) | null>(null);
+  const [phoneStatus, updatePhone, savingPhone] = useActionState(saveContactPhone, "");
   const [activeId, setActiveId] = useState<string>();
-  const [storageFailed, setStorageFailed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [threadError, setThreadError] = useState<{ id: string; message: string }>();
+  const [sendError, setSendError] = useState("");
+  const [reportAnchor, setReportAnchor] = useState<{ threadId: string; replyId: string; images: File[] }>();
+  const [importError, setImportError] = useState(false);
+  const [importAttempt, retryImport] = useState(0);
+  const [revision, refresh] = useState(0);
+  const [pagingHistory, setPagingHistory] = useState(false);
+  const [pagingThread, setPagingThread] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [streamSteps, setStreamSteps] = useState<LookupStep[]>([]);
+  const [newReplyId, setNewReplyId] = useState<string | null>(null);
+  const [pendingTurn, setPendingTurn] = useState<OutgoingTurn | null>(null);
+  const [sentImages, setSentImages] = useState<Record<string, { files: File[]; imageOnly: boolean }>>({});
+  const [selectedScreenshot, setSelectedScreenshot] = useState<File>();
+  const screenshotDialog = useRef<HTMLDialogElement>(null);
+  const threadScroller = useRef<HTMLDivElement>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const loadingReply = useRef<string | null>(null);
+  const pendingMessage = useRef<OutgoingTurn | null>(null);
+  const threadImages = useRef(new Map<string, File[]>());
+  const sidebarId = useId();
   const draft = useSyncExternalStore(subscribeToDraft, readDraft, () => "");
   const files = useSyncExternalStore(subscribeToDraft, readAttachments, emptyDraftAttachments);
-  const conversation = history.find(({ id }) => id === activeId);
+  const query = search.trim();
+  const conversation = thread?.id === activeId ? thread : null;
+  const loadedHistory = history?.query === query ? history : null;
+  const newestMessage = conversation?.messages.at(-1)?.id;
+  const replying = sending || pendingTurn !== null;
+  const newest = conversation?.messages.at(-1);
+  const quickReplies = newest?.role === "assistant" && !replying && reportAnchor?.replyId !== newest.id
+    ? reportQuickReplies(newest.body, conversation?.messages.slice(-10).flatMap(({ role, body }) => role === "user" ? [body] : []) ?? [])
+    : [];
 
-  function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const message = draft.trim();
-    if (!message) return;
+  const followReply = useCallback(() => {
+    const thread = threadScroller.current;
+    if (thread && thread.scrollHeight - thread.clientHeight - thread.scrollTop < 100) {
+      thread.scrollTop = thread.scrollHeight;
+    }
+  }, []);
 
-    const updated = {
-      id: conversation?.id ?? crypto.randomUUID(),
-      messages: [...(conversation?.messages ?? []), message],
+  useEffect(() => {
+    const thread = threadScroller.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }, [streamSteps, pendingTurn, newestMessage]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    importLocalChats(historyKey, controller.signal).then((imported) => {
+      if (controller.signal.aborted) return;
+      setImportError(false);
+      if (imported) refresh((count) => count + 1);
+    }).catch(() => {
+      if (!controller.signal.aborted) setImportError(true);
+    });
+    return () => controller.abort();
+  }, [historyKey, importAttempt]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      listChats(query, undefined, controller.signal).then((page) => {
+        if (controller.signal.aborted) return;
+        setHistory({ ...page, query });
+        setHistoryError("");
+      }).catch((error: Error) => {
+        if (!controller.signal.aborted) setHistoryError(error.message);
+      });
+    }, query ? 240 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
     };
-    const nextHistory = [updated, ...history.filter(({ id }) => id !== updated.id)];
-    setHistory(nextHistory);
-    setActiveId(updated.id);
-    writeDraft("");
+  }, [query, revision]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    const controller = new AbortController();
+    listMessages(activeId, undefined, controller.signal).then((page) => {
+      if (controller.signal.aborted) return;
+      setThread({ ...page, id: activeId });
+      setThreadError(undefined);
+      if (loadingReply.current === activeId) {
+        loadingReply.current = null;
+        setStreamSteps([]);
+        setPendingTurn(null);
+      }
+    }).catch((error: Error) => {
+      if (controller.signal.aborted) return;
+      setThreadError({ id: activeId, message: error.message });
+      if (loadingReply.current === activeId) {
+        loadingReply.current = null;
+        setStreamSteps([]);
+        setPendingTurn(null);
+      }
+    });
+    return () => controller.abort();
+  }, [activeId, revision]);
+
+  async function loadOlderChats() {
+    if (!loadedHistory?.next) return;
+    setPagingHistory(true);
     try {
-      localStorage.setItem(historyKey, JSON.stringify(nextHistory));
-      setStorageFailed(false);
-    } catch {
-      setStorageFailed(true);
+      const page = await listChats(query, loadedHistory.next);
+      setHistory((current) => current !== loadedHistory ? current : {
+        query, next: page.next,
+        conversations: [...current.conversations, ...page.conversations.filter((item) =>
+          !current.conversations.some(({ id }) => id === item.id))],
+      });
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "History could not load.");
+    } finally {
+      setPagingHistory(false);
     }
   }
 
+  async function loadOlderMessages() {
+    if (!conversation?.next) return;
+    setPagingThread(true);
+    try {
+      const page = await listMessages(conversation.id, conversation.next);
+      setThread((current) => current !== conversation ? current : {
+        id: conversation.id, next: page.next, messages: [...page.messages, ...current.messages],
+      });
+      setThreadError(undefined);
+    } catch (error) {
+      setThreadError({ id: conversation.id, message: error instanceof Error ? error.message : "Messages could not load." });
+    } finally {
+      setPagingThread(false);
+    }
+  }
+
+  function openChat(id?: string) {
+    if (replying) return;
+    pendingMessage.current = null;
+    setNewReplyId(null);
+    setReportAnchor(undefined);
+    setSendError("");
+    setActiveId(id);
+    if (!id) writeDraft("", []);
+  }
+
+  async function send(messageText?: string, retry = false) {
+    if (replying) return;
+    const text = (messageText ?? readDraft()).trim();
+    const payload = retry ? pendingMessage.current : {
+      threadId: activeId ?? crypto.randomUUID(),
+      messageId: crypto.randomUUID(),
+      text,
+      images: messageText === undefined ? readAttachments().filter(isChatImage) : [],
+    };
+    if (!payload || (!payload.text && !payload.images.length)) return;
+    pendingMessage.current = payload;
+    setSending(true);
+    setSendError("");
+    setPendingTurn(payload);
+    setStreamSteps([]);
+    if (readDraft().trim() === payload.text) writeDraft("");
+    let accepted = false;
+    try {
+      const { replyId, reportReady } = await streamChat(
+        payload,
+        (step) => setStreamSteps((steps) => [...steps, step]),
+        () => {
+          accepted = true;
+          if (payload.images.length) {
+            setSentImages((previous) => ({
+              ...previous,
+              [payload.messageId]: { files: payload.images, imageOnly: !payload.text },
+            }));
+            writeDraft(readDraft(), readAttachments().filter((file) => !payload.images.includes(file)));
+          }
+        },
+      );
+      setNewReplyId(replyId);
+      const previousImages = threadImages.current.get(payload.threadId) ?? [];
+      const images = recentChatImages(previousImages, payload.images);
+      if (payload.images.length) {
+        threadImages.current.delete(payload.threadId);
+        threadImages.current.set(payload.threadId, images);
+        if (threadImages.current.size > 8) {
+          const oldest = threadImages.current.keys().next().value;
+          if (oldest) threadImages.current.delete(oldest);
+        }
+      }
+      if (reportReady && replyId) setReportAnchor({ threadId: payload.threadId, replyId, images });
+      pendingMessage.current = null;
+      loadingReply.current = payload.threadId;
+      setActiveId(payload.threadId);
+      refresh((count) => count + 1);
+    } catch (error) {
+      loadingReply.current = null;
+      setStreamSteps([]);
+      setPendingTurn(null);
+      setActiveId(payload.threadId);
+      refresh((count) => count + 1);
+      if (!accepted && !readDraft()) writeDraft(payload.text);
+      setSendError(error instanceof Error ? error.message : "The message could not be saved.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function previewScreenshot(image: File) {
+    setSelectedScreenshot(image);
+    screenshotDialog.current?.showModal();
+  }
+
   return (
-    <div className={`klaro-surface ${styles.workspace}`}>
+    <div className={`klaro-surface ${styles.workspace}`} data-sidebar-open={sidebarOpen}>
       <aside className={styles.sidebar} aria-label="Chat sidebar">
-        <div className={styles.brand}><KlaroBrand /><ThemeToggle /></div>
-        <button className="klaro-primary" type="button" onClick={() => {
-          setActiveId(undefined);
-          writeDraft("", []);
-        }}>+ New chat</button>
-        <nav className={styles.tools} aria-label="Klaro tools">
-          <Link href="/quick-check">Quick Check</Link>
-          <Link href="/my-reports">My Reports</Link>
-        </nav>
-        <div className={styles.history}>
-          <h2>History</h2>
-          {history.length ? (
-            <ul>
-              {history.map(({ id, messages }) => (
-                <li key={id}>
-                  <button type="button" aria-current={activeId === id ? "true" : undefined}
-                    onClick={() => setActiveId(id)} title={messages[0]}>
-                    {messages[0]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p>No chats yet</p>}
+        <div className={styles.brand}>
+          <div className={styles.brandName}><KlaroBrand /></div>
+          <div className={styles.sidebarActions}>
+            {sidebarOpen && (
+              <button className={styles.iconButton} type="button" aria-label="Search chats" title="Search chats"
+                aria-expanded={searchOpen} aria-controls={`${sidebarId}-search`}
+                onClick={() => { setSearchOpen((open) => !open); setSearch(""); }}>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <circle cx="10.5" cy="10.5" r="5.5" />
+                  <path d="m15 15 4.5 4.5" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+            <ThemeToggle />
+            <button className={styles.iconButton} type="button" aria-expanded={sidebarOpen} aria-controls={sidebarId}
+              aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              onClick={() => setSidebarOpen((open) => !open)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <rect x="3" y="4.5" width="18" height="15" rx="3" />
+                <path d="M9 5v14" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <div className={styles.account}><UserButton /><span>Account</span></div>
+        <div className={styles.sidebarContent} id={sidebarId} hidden={!sidebarOpen}>
+          <button className={styles.newChat} type="button" onClick={() => openChat()} disabled={replying}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M16 5l3 3M9 15l1-4 7-7a2.1 2.1 0 0 1 3 3l-7 7z" />
+            </svg>
+            New chat
+          </button>
+          <div id={`${sidebarId}-search`} hidden={!searchOpen}>
+            <input className="klaro-field" type="search" aria-label="Search chat history"
+              placeholder="Search chats" value={search} maxLength={100}
+              onChange={(event) => { setHistoryError(""); setSearch(event.target.value); }} />
+          </div>
+          <div className={styles.history}>
+            <h2>History</h2>
+            {importError && (
+              <p role="status">Browser chats are still on this device.{" "}
+                <button type="button" onClick={() => retryImport((count) => count + 1)}>Retry import</button>
+              </p>
+            )}
+            {historyError && (
+              <p role="status">{historyError}{" "}
+                <button type="button" onClick={() => refresh((count) => count + 1)}>Retry history</button>
+              </p>
+            )}
+            {loadedHistory?.conversations.length ? (
+              <ul>
+                {loadedHistory.conversations.map(({ id, title }) => (
+                  <li key={id}>
+                    <button type="button" aria-current={activeId === id ? "true" : undefined}
+                      onClick={() => openChat(id)} title={title} disabled={replying}>
+                      {title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : !historyError && (loadedHistory ? <p>{query ? "No matching chats" : "No chats yet"}</p> : <ChatHistorySkeleton />)}
+            {loadedHistory?.next && (
+              <button className="klaro-secondary" type="button" onClick={loadOlderChats} disabled={pagingHistory}>
+                {pagingHistory ? "Loading…" : "Older chats"}
+              </button>
+            )}
+          </div>
+          <div className={styles.account}><UserButton /><span>Account</span></div>
+          <details className={styles.contact}>
+            <summary>Optional contact number</summary>
+            <form action={updatePhone}>
+              <label htmlFor="contact-phone">Mobile number</label>
+              <input className="klaro-field" id="contact-phone" name="phone" type="tel"
+                autoComplete="tel" placeholder="+63" maxLength={32} aria-describedby="contact-note" />
+              <p id="contact-note" className={styles.note}>Saved privately as an unverified contact number.</p>
+              <div className={styles.account}>
+                <button className="klaro-secondary" type="submit" disabled={savingPhone}>Save</button>
+                <button className="klaro-secondary" type="submit" name="intent" value="remove"
+                  disabled={savingPhone}>Remove</button>
+              </div>
+              <p className={styles.note} role="status">{phoneStatus}</p>
+            </form>
+          </details>
+        </div>
       </aside>
 
       <main className={styles.main}>
-        <header className={styles.header}>Kwago Chat</header>
-        <div className={styles.thread} aria-live="polite">
-          {conversation ? (
-            <>
-              <ol className={styles.messages} aria-label="Messages">
-                {conversation.messages.map((message, index) => (
-                  <li key={index}><span className="sr-only">You: </span>{message}</li>
-                ))}
-              </ol>
-              <p className={styles.note}>Kwago replies are in development.</p>
-            </>
-          ) : (
-            <div className={styles.welcome}>
-              <h1>What would you like to check?</h1>
-              <p>Describe a suspicious message, offer, or payment request.</p>
-            </div>
-          )}
+        <header className={styles.header}>
+          <span>Kwago Chat</span>
+          <nav className={styles.tools} aria-label="Klaro tools">
+            <Link href="/quick-check">Quick Check</Link>
+            <Link href="/my-reports">My Reports</Link>
+          </nav>
+        </header>
+        <div className={styles.thread} ref={threadScroller} aria-live="polite">
+          <div className={styles.threadContent}>
+            {activeId && threadError?.id === activeId && (
+              <p className={styles.note}>{threadError.message}{" "}
+                <button className="klaro-secondary" type="button" onClick={() => refresh((count) => count + 1)}>Reload messages</button>
+              </p>
+            )}
+            {conversation ? (
+              <>
+                {conversation.next && (
+                  <button className="klaro-secondary" type="button" onClick={loadOlderMessages} disabled={pagingThread}>
+                    {pagingThread ? "Loading…" : "Older messages"}
+                  </button>
+                )}
+                <ol className={styles.messages} aria-label="Messages">
+                  {conversation.messages.map((message) => (
+                    <li key={message.id} data-new-reply={message.id === newReplyId || undefined}>
+                      {message.role === "assistant" && message.payment_check && (
+                        <div className={styles.lookupBeforeReply}>
+                          <PaymentFinding result={message.payment_check} />
+                          <time className={styles.note} dateTime={message.created_at}>
+                            Saved lookup · {new Date(message.created_at).toLocaleString("en-PH")}
+                          </time>
+                        </div>
+                      )}
+                      {message.role === "user" ? (
+                        <UserMessage text={sentImages[message.id]?.imageOnly ? "" : message.body}
+                          images={sentImages[message.id]?.files} onPreview={previewScreenshot} />
+                      ) : (
+                        <KwagoReply
+                          body={message.body.replace(/\n\n\[\[klaro-report-ready\]\]$/, "")}
+                          animate={message.id === newReplyId} follow={followReply}
+                        />
+                      )}
+                      {message.role === "user" && message.payment_check && (
+                        <>
+                          <PaymentFinding result={message.payment_check} />
+                          <time className={styles.note} dateTime={message.created_at}>
+                            Saved lookup · {new Date(message.created_at).toLocaleString("en-PH")}
+                          </time>
+                        </>
+                      )}
+                      {message.id === newestMessage && quickReplies.length > 0 && (
+                        <div className={styles.quickReplies} role="group" aria-label="Quick replies">
+                          {quickReplies.map((action) => (
+                            <button type="button" key={action.label} onClick={() => {
+                              if (action.kind === "send") void send(action.text);
+                              else composerInput.current?.focus();
+                            }}>{action.label}</button>
+                          ))}
+                        </div>
+                      )}
+                      {reportAnchor?.threadId === activeId && reportAnchor?.replyId === message.id && (
+                          <ChatReportDraft threadId={reportAnchor.threadId} replyId={reportAnchor.replyId}
+                            images={reportAnchor.images} />
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : activeId ? (
+              threadError?.id !== activeId && <ChatThreadSkeleton />
+            ) : !pendingTurn && (
+              <div className={styles.welcome}>
+                <h1>What would you like to check?</h1>
+                <p>Describe what happened, or share the payment request you’d like Klaro to check.</p>
+              </div>
+            )}
+            {pendingTurn && !conversation?.messages.some(({ id }) => id === pendingTurn.messageId) && (
+              <div className={styles.pendingTurn}>
+                <UserMessage text={pendingTurn.text} images={pendingTurn.images} onPreview={previewScreenshot} />
+              </div>
+            )}
+            {pendingTurn && (
+              streamSteps.length > 0 ? (
+                <LookupProgress steps={streamSteps} />
+              ) : (
+                <p className={styles.thinking} role="status">
+                  {pendingTurn.images.length ? "Kwago is reviewing your screenshots…" : "Kwago is thinking…"}
+                </p>
+              )
+            )}
+          </div>
         </div>
 
-        <form className={styles.composer} onSubmit={send}>
-          <label className="sr-only" htmlFor="kwago-draft">Message Kwago</label>
-          <textarea
-            id="kwago-draft"
-            placeholder="Message Kwago"
+        <div className={styles.composer}>
+          <KwagoComposer
+            inputRef={composerInput}
             value={draft}
-            maxLength={maxDraftLength}
-            onChange={(event) => writeDraft(event.target.value)}
-            rows={3}
-          />
-          <DraftAttachments
             files={files}
-            onRemove={(index) => writeDraft(draft, files.filter((_, i) => i !== index))}
+            onChange={writeDraft}
+            onAddFiles={(selected) => writeDraft(readDraft(), [...readAttachments(), ...selected])}
+            onRemove={(index) => writeDraft(readDraft(), readAttachments().filter((_, i) => i !== index))}
+            onSend={() => send()}
             playback
+            allowAttachmentOnly
+            animateExamples={false}
+            sending={replying}
+            compact
           />
-          <div className={styles.composerFooter}>
-            <p className={styles.note} role="status">
-              {storageFailed ? "This chat could only be saved for the current page." :
-                files.length ? "Attachments stay in this tab. Chat history saves text only." :
-                "History is saved in this browser."}
-            </p>
-            <button className="klaro-primary" type="submit" disabled={!draft.trim()}>Send</button>
-          </div>
-        </form>
+          <p className={`${styles.note} ${styles.composerNote}`} role="status">
+            {sendError ? <>{sendError}{" "}
+              <button type="button" className={styles.retrySend} onClick={() => {
+                void send(undefined, true);
+              }}>Retry message</button></> :
+              files.some(isChatImage) ? "Screenshots are sent to Gemini for analysis. Chat history saves text only." :
+              files.length ? "Voice notes are available for playback in this tab." :
+              "Paste or attach screenshots for Kwago to review."}
+          </p>
+        </div>
       </main>
+      <dialog ref={screenshotDialog} className={styles.screenshotDialog} aria-label="Screenshot preview"
+        onClose={() => setSelectedScreenshot(undefined)} onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
+        <div className={styles.screenshotViewer}>
+          <button className="klaro-secondary" type="button" onClick={() => screenshotDialog.current?.close()}>
+            Close preview
+          </button>
+          {selectedScreenshot && <ScreenshotPreview className={styles.fullScreenshot} file={selectedScreenshot}
+            label={selectedScreenshot.name} />}
+        </div>
+      </dialog>
     </div>
   );
 }

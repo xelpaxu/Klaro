@@ -1,0 +1,10 @@
+.skeleton {
+  display: block;
+  max-width: 100%;
+  border-radius: .45rem;
+  background: var(--skeleton-fill, color-mix(in srgb, var(--ink, #20243a) 12%, transparent));
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes breathe { to { opacity: .52; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

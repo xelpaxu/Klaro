@@ -13,7 +13,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           <Link href="/chat">Kwago Chat</Link>
           <Link href="/quick-check">Quick Check</Link>
           <Link href="/my-reports">My Reports</Link>
-          <Link href="/sign-in">Log in</Link>
         </nav>
         <ThemeToggle />
       </header>
