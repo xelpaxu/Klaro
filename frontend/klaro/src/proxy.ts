@@ -3,6 +3,9 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 
 const isTool = createRouteMatcher(["/chat", "/quick-check", "/my-reports", "/marketplace-demo"]);
 const isApi = createRouteMatcher(["/api/reports", "/api/checks/payment", "/api/chat", "/api/chat/history", "/api/chat/report-draft"]);
+const webOrigin = process.env.KLARO_WEB_ORIGIN ?? "http://localhost:3000";
+const clerkProxyUrl = (process.env.NEXT_PUBLIC_CLERK_PROXY_URL ?? process.env.CLERK_PROXY_URL)?.replace(/\/$/, "");
+const usesExplicitAppProxy = clerkProxyUrl === "/__clerk" || clerkProxyUrl === `${webOrigin}/__clerk`;
 
 function redirectTo(request: NextRequest, path: string) {
   return NextResponse.redirect(new URL(path, request.url), {
@@ -26,7 +29,8 @@ const clerk = clerkMiddleware(
     }
   },
   {
-    authorizedParties: [process.env.KLARO_WEB_ORIGIN ?? "http://localhost:3000"],
+    authorizedParties: [webOrigin],
+    ...(usesExplicitAppProxy ? { frontendApiProxy: { enabled: (url: URL) => url.origin === webOrigin } } : {}),
   },
 );
 
@@ -43,7 +47,7 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
 
 export const config = {
   matcher: [
-    "/", "/chat", "/quick-check", "/my-reports", "/sign-in/:path*",
+    "/", "/chat", "/quick-check", "/my-reports", "/sign-in/:path*", "/__clerk/:path*",
     "/marketplace-demo", "/api/checks/payment", "/api/reports", "/api/chat", "/api/chat/history", "/api/chat/report-draft",
   ],
 };

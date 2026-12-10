@@ -1,4 +1,4 @@
-﻿import { ClerkProvider, SignIn } from "@clerk/nextjs";
+import { ClerkFailed, ClerkLoaded, ClerkLoading, ClerkProvider, SignIn } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,6 +9,7 @@ import styles from "./sign-in.module.css";
 
 export default function SignInPage() {
   const configured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
+  const loading = <p role="status">Loading sign-in…</p>;
 
   return (
     <div className={`klaro-surface ${styles.page}`}>
@@ -29,9 +30,10 @@ export default function SignInPage() {
 
         <div className={styles.auth}>
           {configured ? (
-            <>
-              <Suspense fallback={<p role="status">Loading sign-in…</p>}>
-                <ClerkProvider signInUrl="/sign-in" afterSignOutUrl="/">
+            <Suspense fallback={loading}>
+              <ClerkProvider signInUrl="/sign-in" afterSignOutUrl="/">
+                <ClerkLoading>{loading}</ClerkLoading>
+                <ClerkLoaded>
                   <SignIn
                     routing="path"
                     path="/sign-in"
@@ -51,10 +53,15 @@ export default function SignInPage() {
                       },
                     }}
                   />
-                </ClerkProvider>
-              </Suspense>
-              <p className={styles.help}>Continue with Google or get a verification code by email.</p>
-            </>
+                </ClerkLoaded>
+                <ClerkFailed>
+                  <form className={styles.authError} action="/sign-in" method="get">
+                    <p role="alert">Sign-in couldn’t load. Reload the page to try again.</p>
+                    <button className="klaro-secondary" type="submit">Reload sign-in</button>
+                  </form>
+                </ClerkFailed>
+              </ClerkProvider>
+            </Suspense>
           ) : (
             <p role="status">Sign-in is temporarily unavailable.</p>
           )}
