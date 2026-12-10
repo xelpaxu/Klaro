@@ -54,6 +54,18 @@ export async function checkPaymentNumber(paymentNumber: string) {
 const requests = new Map<string, number>();
 let currentMinute = -1;
 
+export function allowPaymentCheck(client: string, limit: number) {
+  const minute = Math.floor(Date.now() / 60_000);
+  if (minute !== currentMinute) {
+    requests.clear();
+    currentMinute = minute;
+  }
+  const count = requests.get(client) ?? 0;
+  if (count >= limit) return false;
+  requests.set(client, count + 1);
+  return true;
+}
+
 const statusCodes = {
   invalid_request: 400,
   check_unavailable: 503,
@@ -72,23 +84,16 @@ export async function handlePaymentCheck(request: Request, access: "guest" | "pa
     }
   }
 
-  const minute = Math.floor(Date.now() / 60_000);
-  if (minute !== currentMinute) {
-    requests.clear();
-    currentMinute = minute;
-  }
   const ip = access === "guest" && process.env.VERCEL === "1"
     ? request.headers.get("x-vercel-forwarded-for")
     : null;
   const client = `${access}:${ip ?? "shared"}`;
-  const count = requests.get(client) ?? 0;
-  if (count >= (access === "guest" ? 30 : 120)) {
+  if (!allowPaymentCheck(client, access === "guest" ? 30 : 120)) {
     return Response.json({ status: "rate_limited" }, {
       status: 429,
       headers: { ...headers, "Retry-After": String(60 - Math.floor(Date.now() / 1000) % 60) },
     });
   }
-  requests.set(client, count + 1);
 
   const body = await request.json().catch(() => null);
   const requestBody = z.object({ paymentNumber: z.string() }).strict().safeParse(body);

@@ -1,59 +1,19 @@
-import { verifyToken } from "@clerk/backend";
+import { after } from "next/server";
+import { reply, reportContext, supabaseRequest } from "@/lib/report-access";
+import { triageReport } from "@/lib/report-triage";
 import { createHash, createHmac } from "node:crypto";
+import { isEvidenceImage } from "@/lib/evidence-image";
 import { z } from "zod";
 import { paymentIdentifier, paymentNumberSchema } from "@/lib/payment-check";
 
-const maxEvidenceSize = 3 * 1024 * 1024;
-const evidenceSignatures: Record<string, (bytes: Buffer) => boolean> = {
-  "image/png": (bytes) => bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")),
-  "image/jpeg": (bytes) => bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")),
-  "image/webp": (bytes) => bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP",
-};
+export const maxDuration = 60;
+
 const submissionSchema = z.object({
   submission: z.uuid(),
   platform: z.string().trim().min(1).max(80),
   details: z.string().trim().min(1).max(3000),
   paymentNumber: z.union([z.literal(""), paymentNumberSchema]),
 });
-
-function reply(data: unknown, status = 200) {
-  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
-}
-
-async function reportContext(request: Request) {
-  const origin = process.env.KLARO_WEB_ORIGIN ?? "http://localhost:3000";
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!secretKey || !supabaseKey || !supabaseUrl) return { error: reply({ error: "unavailable" }, 503) };
-
-  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  if (!token) return { error: reply({ error: "unauthorized" }, 401) };
-  try {
-    const claims = await verifyToken(token, { secretKey, authorizedParties: [origin] });
-    if (claims.azp !== origin || !claims.sub.startsWith("user_") || typeof claims.sid !== "string") {
-      return { error: reply({ error: "unauthorized" }, 401) };
-    }
-    return { owner: claims.sub, supabaseKey, supabaseUrl };
-  } catch {
-    return { error: reply({ error: "unauthorized" }, 401) };
-  }
-}
-
-async function supabaseRequest(
-  context: { supabaseKey: string; supabaseUrl: string },
-  path: string,
-  body: BodyInit,
-  contentType: string,
-) {
-  return fetch(new URL(path, context.supabaseUrl), {
-    method: "POST",
-    headers: { apikey: context.supabaseKey, "Content-Type": contentType },
-    body,
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-  });
-}
 
 export async function GET(request: Request) {
   const context = await reportContext(request);
@@ -88,8 +48,7 @@ export async function POST(request: Request) {
     return reply({ error: "invalid_request" }, 400);
   }
   const file = evidence?.size ? evidence : null;
-  if (file && (file.size > maxEvidenceSize || !Object.hasOwn(evidenceSignatures, file.type)
-    || !evidenceSignatures[file.type](Buffer.from(await file.slice(0, 12).arrayBuffer())))) {
+  if (file && !(await isEvidenceImage(file))) {
     return reply({ error: "invalid_evidence" }, 400);
   }
 
@@ -116,6 +75,9 @@ export async function POST(request: Request) {
     if (result.ok) {
       const [saved] = await result.json();
       if (!saved.payload_matches) return reply({ error: "submission_conflict" }, 409);
+      if (process.env.GEMINI_API_KEY && saved.status === "pending") {
+        after(() => triageReport(context, saved.reference, false));
+      }
       return reply({ reference: saved.reference, status: saved.status });
     }
   } catch {
