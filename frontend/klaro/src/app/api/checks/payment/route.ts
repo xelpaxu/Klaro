@@ -1,3 +1,5 @@
+import { fetchKlaroApi } from "@/lib/klaro-api";
+
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "no-store" };
   const body = await request.json().catch(() => null);
@@ -7,7 +9,7 @@ export async function POST(request: Request) {
 
   try {
     const origin = process.env.KLARO_API_URL ?? "http://localhost:3001";
-    const upstream = await fetch(new URL("/api/checks/payment", origin), {
+    const upstream = await fetchKlaroApi(new URL("/api/checks/payment", origin), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ paymentNumber: body.paymentNumber }),
@@ -21,6 +23,9 @@ export async function POST(request: Request) {
         status: upstream.status,
         headers: retryAfter ? { ...headers, "Retry-After": retryAfter } : headers,
       });
+    }
+    if (upstream.status === 503 && (await upstream.json().catch(() => null))?.status === "service_paused") {
+      return Response.json({ status: "service_paused" }, { status: 503, headers });
     }
   } catch {
     // A failed upstream request is distinct from a completed lookup with no match.

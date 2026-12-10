@@ -1,4 +1,6 @@
-﻿export const reportStatuses: Record<string, string> = {
+import { servicePausedMessage } from "@/lib/service-messages";
+
+export const reportStatuses: Record<string, string> = {
   pending: "Pending review",
   approved: "Approved",
   rejected: "Rejected",
@@ -11,7 +13,10 @@ export type ReportEntry = { id: string; reference: string; platform: string; sta
 export async function listReports(signal?: AbortSignal, before?: string) {
   const url = before ? `/api/reports?before=${encodeURIComponent(before)}` : "/api/reports";
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("Reports unavailable");
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error === "service_paused" ? servicePausedMessage : "Klaro couldn’t load reports.");
+  }
   return response.json() as Promise<{ reports: ReportEntry[]; next: string | null }>;
 }
 
@@ -32,6 +37,7 @@ export async function submitReport(data: FormData, submissionId: string) {
       invalid_request: "Check the platform and incident details. Use a valid Philippine mobile number if you enter one.",
       unauthorized: "Your session ended. Sign in again before submitting.",
       submission_conflict: "This submission was already used. Check My Reports before filing again.",
+      service_paused: servicePausedMessage,
     };
     throw new Error(errors[result.error] ?? "Klaro couldn’t save the report. Try again.");
   }

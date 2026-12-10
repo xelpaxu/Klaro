@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { fetchKlaroApi } from "@/lib/klaro-api";
 
 const headers = { "Cache-Control": "private, no-store, no-transform" };
 
@@ -21,7 +22,7 @@ export async function relayChat(request: Request, path: "/api/chat" | "/api/chat
     if (body.byteLength > limit) return Response.json({ error }, { status: 400, headers });
 
     const endpoint = new URL(path, process.env.KLARO_API_URL ?? "http://localhost:3001");
-    const upstream = await fetch(endpoint, {
+    const upstream = await fetchKlaroApi(endpoint, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": multipart ? contentType : "application/json" },
       body,

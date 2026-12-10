@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { fetchKlaroApi } from "@/lib/klaro-api";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -32,7 +33,7 @@ async function relay(request: Request) {
       }
       forwarded.set("Content-Type", contentType);
     }
-    const response = await fetch(endpoint, {
+    const response = await fetchKlaroApi(endpoint, {
       method: request.method,
       headers: forwarded,
       body,

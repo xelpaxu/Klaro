@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { fetchKlaroApi } from "@/lib/klaro-api";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -19,7 +20,7 @@ async function relay(request: Request) {
     const body = writing ? await request.arrayBuffer() : undefined;
     if (body && body.byteLength > 480_000) return Response.json({ error: "invalid_request" }, { status: 400, headers });
     if (writing) forwarded.set("Content-Type", "application/json");
-    const response = await fetch(endpoint, {
+    const response = await fetchKlaroApi(endpoint, {
       method: request.method, body, headers: forwarded, cache: "no-store", signal: AbortSignal.timeout(20_000),
     });
     return Response.json(await response.json(), { status: response.status, headers });

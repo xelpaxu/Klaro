@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { servicePausedMessage } from "@/lib/service-messages";
 import styles from "./moderation.module.css";
 import { CaseListSkeleton } from "./moderation-skeleton";
 
@@ -43,8 +44,8 @@ type Report = {
 type QueuePage = { reports: Report[]; next: string | null; triageEnabled: boolean };
 
 class QueueError extends Error {
-  constructor(readonly status: number) {
-    super(status === 403 ? "Switch to a Klaro admin account to review reports." :
+  constructor(readonly status: number, paused: boolean) {
+    super(paused ? servicePausedMessage : status === 403 ? "Switch to a Klaro admin account to review reports." :
       status === 401 ? "Sign in again to open the review queue." : "The review queue is unavailable.");
   }
 }
@@ -68,7 +69,8 @@ async function loadQueue(status: Status, before?: string, signal?: AbortSignal):
   if (before) query.set("before", before);
   const response = await fetch(`${endpoint}?${query}`, { signal });
   if (!response.ok) {
-    throw new QueueError(response.status);
+    const result = await response.json().catch(() => null);
+    throw new QueueError(response.status, result?.error === "service_paused");
   }
   return response.json();
 }
@@ -279,7 +281,9 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
       });
       if (!response.ok) {
         const result = await response.json();
-        setMessage(result.error === "review_conflict" ? "This report changed. Refresh the queue and review it again." :
+        setMessage(result.error === "service_paused" ? servicePausedMessage :
+          result.error === "triage_unavailable" ? "AI triage is unavailable. You can still review the report manually." :
+          result.error === "review_conflict" ? "This report changed. Refresh the queue and review it again." :
           result.error === "invalid_public_summary" ? "Use a short public summary without numbers, email addresses, or links." :
             "Klaro couldn’t save the change. Try again.");
         return;

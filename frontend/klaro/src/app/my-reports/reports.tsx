@@ -21,7 +21,7 @@ function SignedInReports() {
   const focusedReference = useRef("");
   const [reports, setReports] = useState<ReportEntry[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
-  const [listError, setListError] = useState(false);
+  const [listError, setListError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -32,9 +32,9 @@ function SignedInReports() {
     listReports(controller.signal).then((page) => {
       setReports(page.reports);
       setNext(page.next);
-      setListError(false);
-    }).catch(() => {
-      if (!controller.signal.aborted) setListError(true);
+      setListError("");
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setListError(failure instanceof Error ? failure.message : "Klaro couldn’t load reports.");
     });
     return () => controller.abort();
   }, [revision]);
@@ -53,9 +53,9 @@ function SignedInReports() {
       const page = await listReports(undefined, next);
       setReports((current) => [...(current ?? []), ...page.reports]);
       setNext(page.next);
-      setListError(false);
-    } catch {
-      setListError(true);
+      setListError("");
+    } catch (failure) {
+      setListError(failure instanceof Error ? failure.message : "Klaro couldn’t load more reports.");
     } finally {
       setLoadingMore(false);
     }
@@ -113,7 +113,7 @@ function SignedInReports() {
           <h2 className="text-xl font-bold">Submitted reports</h2>
           <button className="klaro-secondary" type="button" onClick={() => refresh((value) => value + 1)}>Refresh status</button>
         </div>
-        {listError && <p role="status">Klaro couldn’t load reports. <button className="underline" onClick={() => refresh((value) => value + 1)}>Try again</button></p>}
+        {listError && <p role="status">{listError} <button className="underline" onClick={() => refresh((value) => value + 1)}>Try again</button></p>}
         {!reports && !listError && <ReportsSkeleton />}
         {reports?.length === 0 && <p>No reports submitted yet.</p>}
         <ul className="divide-y divide-[var(--line)]">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { servicePausedMessage } from "@/lib/service-messages";
 import styles from "./moderation.module.css";
 
 const endpoint = "/api/moderation/session";
@@ -24,7 +25,9 @@ export function ModeratorSignInForm() {
         window.location.replace("/moderation");
         return;
       }
-      setError(response.status === 401 ? "Sign-in failed. Check your credentials or try again in a few minutes." :
+      const failure = await response.json().catch(() => null);
+      setError(failure?.error === "service_paused" ? servicePausedMessage :
+        response.status === 401 ? "Sign-in failed. Check your credentials or try again in a few minutes." :
         response.status === 429 ? "Too many sign-in attempts. Try again in a minute." : "Moderator sign-in is unavailable. Try again.");
     } catch {
       setError("Moderator sign-in is unavailable. Try again.");

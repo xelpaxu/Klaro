@@ -1,72 +1,86 @@
-.page { display: flex; flex-direction: column; }
-
-.navbar, .layout {
-  width: min(100% - 2rem, 66rem);
-  margin-inline: auto;
-}
-
-.navbar, .navActions {
+﻿.page {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--paper) 88%, var(--brand-teal));
 }
+
+.page::after { content: none; }
 
 .navbar {
+  display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  width: min(100% - 2rem, 72rem);
   min-height: 4.75rem;
+  margin-inline: auto;
   border-bottom: 1px solid var(--line);
 }
 
-.navActions a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 650;
-}
+.navActions { display: flex; align-items: center; gap: clamp(.4rem, 2vw, 1rem); }
+.navActions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; }
 
 .layout {
-  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(2rem, 6vw, 5rem);
-  padding-block: clamp(2.5rem, 8vw, 7rem);
+  flex: 1;
+  place-items: center;
+  padding: 8.5rem 1rem clamp(2rem, 7vh, 5rem);
 }
 
-.mascot {
-  display: block;
-  width: clamp(7rem, 17vw, 12.5rem);
+.signIn {
+  --owl-width: clamp(10rem, 55vw, 14.25rem);
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 25rem);
+}
+
+.owl {
+  position: absolute;
+  z-index: -1;
+  inset-inline-start: 50%;
+  top: calc(var(--owl-width) * -.54);
+  width: var(--owl-width);
+  max-width: none;
   height: auto;
-  margin-bottom: 1.5rem;
+  transform: translateX(-50%) rotate(6deg);
+  pointer-events: none;
 }
 
-.intro h1 {
-  margin: 0;
-  font-size: clamp(2.25rem, 5.8vw, 4.6rem);
-  letter-spacing: -0.065em;
-  line-height: 1.02;
-}
-
-.intro p {
-  max-width: 32ch;
-  margin-block: 0.9rem 0;
-  color: var(--muted);
-  font-size: 1.1rem;
-}
+/* Layer only the wings above the card. The body shares the same image geometry behind it. */
+.leftWing, .rightWing { z-index: 1; }
+.leftWing { clip-path: polygon(12% 81%, 16% 76%, 20% 73%, 26% 72%, 32% 74%, 37% 79%, 38% 89%, 34% 97%, 27% 100%, 18% 100%, 13% 94%); }
+.rightWing { clip-path: polygon(78% 78%, 82% 72%, 86% 67%, 91% 65%, 96% 68%, 100% 76%, 100% 84%, 93% 87%, 85% 86%, 80% 82%); }
 
 .auth {
+  position: relative;
   display: grid;
-  justify-items: center;
-  gap: 0.75rem;
+  place-items: center;
   min-width: 0;
+  min-height: 11rem;
+  border-radius: .9rem;
+  background: var(--panel);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--shadow) 48%, transparent);
 }
 
-.auth > *, .auth :global(.cl-cardBox) { max-width: 100%; }
-.authError { display: grid; justify-items: center; gap: .75rem; text-align: center; }
+.auth :is(.clerkRoot, .clerkBox) { width: 100%; max-width: 100%; }
+.auth .clerkBox { box-shadow: none; border-radius: .9rem; }
+.auth .clerkCard { padding: 2.35rem clamp(1rem, 5vw, 2rem) 1.75rem; border-radius: 0; box-shadow: none; }
+.auth .cardTitle { font-size: clamp(1.45rem, 5vw, 1.85rem); letter-spacing: -.04em; }
+.auth .cardSubtitle { max-width: 29ch; margin-inline: auto; text-align: center; color: var(--muted); }
+.auth .clerkFooter { border-top: 1px solid var(--line); background: var(--panel); }
+.auth .socialRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.auth .socialRow:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.auth .socialButton { min-width: 0; min-height: 44px; padding-inline: .4rem; }
+.auth > p, .authError { padding: 1.5rem; text-align: center; }
+.authError { display: grid; justify-items: center; gap: .75rem; }
 
-@media (max-width: 700px) {
-  .layout { grid-template-columns: minmax(0, 1fr); align-content: start; }
-  .intro { text-align: center; }
-  .intro p, .mascot { margin-inline: auto; }
-  .mascot { width: 5.5rem; margin-bottom: 1rem; }
+@media (max-width: 440px) {
+  .navbar { min-height: 4rem; }
+  .navbar :global(.klaro-brand) { font-size: 1.05rem; gap: .35rem; }
+  .navbar :global(.klaro-brand) img { width: 2rem; height: 2rem; }
+  .layout { padding-top: 7rem; }
 }

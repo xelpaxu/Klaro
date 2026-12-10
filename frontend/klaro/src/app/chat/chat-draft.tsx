@@ -2,7 +2,7 @@
 
 import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ScanSearch, ShieldAlert } from "@/components/icons";
 import KlaroBrand from "@/components/klaro-brand";
 import ThemeToggle from "@/components/theme-toggle";
@@ -33,7 +33,6 @@ import styles from "./chat.module.css";
 import LookupProgress from "./lookup-progress";
 import ChatReportDraft from "./chat-report-draft";
 import KwagoReply from "./kwago-reply";
-import { saveContactPhone } from "./contact-phone";
 
 function PaymentFinding({ result }: { result: CheckResult }) {
   if (result.status === "reviewed_report_match" || result.status === "no_reviewed_match") {
@@ -113,7 +112,6 @@ function UserMessage({ text, images, onPreview }: {
 function Chat({ historyKey }: { historyKey: string }) {
   const [history, setHistory] = useState<(HistoryPage & { query: string }) | null>(null);
   const [thread, setThread] = useState<(ThreadPage & { id: string }) | null>(null);
-  const [phoneStatus, updatePhone, savingPhone] = useActionState(saveContactPhone, "");
   const [activeId, setActiveId] = useState<string>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -368,8 +366,8 @@ function Chat({ historyKey }: { historyKey: string }) {
               placeholder="Search chats" value={search} maxLength={100}
               onChange={(event) => { setHistoryError(null); setSearch(event.target.value); }} />
           </div>
-          <div className={styles.history}>
-            <h2>History</h2>
+          <section className={styles.history} tabIndex={0} aria-labelledby={`${sidebarId}-history`}>
+            <h2 id={`${sidebarId}-history`}>History</h2>
             {importError && (
               <p role="status">Browser chats are still on this device.{" "}
                 <button type="button" onClick={() => retryImport((count) => count + 1)}>Retry import</button>
@@ -399,23 +397,8 @@ function Chat({ historyKey }: { historyKey: string }) {
                 {pagingHistory ? "Loading…" : "Older chats"}
               </button>
             )}
-          </div>
+          </section>
           <div className={styles.account}><UserButton /><span>Account</span></div>
-          <details className={styles.contact}>
-            <summary>Optional contact number</summary>
-            <form action={updatePhone}>
-              <label htmlFor="contact-phone">Mobile number</label>
-              <input className="klaro-field" id="contact-phone" name="phone" type="tel"
-                autoComplete="tel" placeholder="+63" maxLength={32} aria-describedby="contact-note" />
-              <p id="contact-note" className={styles.note}>Saved privately as an unverified contact number.</p>
-              <div className={styles.account}>
-                <button className="klaro-secondary" type="submit" disabled={savingPhone}>Save</button>
-                <button className="klaro-secondary" type="submit" name="intent" value="remove"
-                  disabled={savingPhone}>Remove</button>
-              </div>
-              <p className={styles.note} role="status">{phoneStatus}</p>
-            </form>
-          </details>
         </div>
       </aside>
 
@@ -423,7 +406,6 @@ function Chat({ historyKey }: { historyKey: string }) {
         <header className={styles.header}>
           <span>Kwago Chat</span>
           <nav className={styles.tools} aria-label="Klaro tools">
-            <Link href="/quick-check">Quick Check</Link>
             <Link href="/my-reports">My Reports</Link>
           </nav>
         </header>

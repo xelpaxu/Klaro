@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { moderatorCookie, readModeratorToken } from "@/features/moderation/session";
+import { fetchKlaroApi } from "@/lib/klaro-api";
 
 const headers = { "Cache-Control": "private, no-store" };
 const lifetime = 8 * 60 * 60;
@@ -28,10 +29,13 @@ async function relay(request: Request) {
     }
 
     const endpoint = new URL("/api/moderation/session", process.env.KLARO_API_URL ?? "http://localhost:3001");
-    const result = await fetch(endpoint, {
+    const result = await fetchKlaroApi(endpoint, {
       method: request.method, headers: forwarded, body, cache: "no-store", signal: AbortSignal.timeout(12_000),
     });
     if (!result.ok) {
+      if (result.status === 503 && (await result.json().catch(() => null))?.error === "service_paused") {
+        return reply("service_paused", 503);
+      }
       return reply(result.status === 401 ? "invalid_credentials" : result.status === 429 ? "rate_limited" : "unavailable",
         result.status === 401 || result.status === 429 ? result.status : 503);
     }

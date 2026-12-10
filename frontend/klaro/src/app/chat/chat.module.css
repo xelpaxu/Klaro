@@ -41,7 +41,8 @@
 }
 .iconButton:hover { background: var(--accent-soft); }
 .iconButton { color: var(--ink); }
-.sidebarContent:not([hidden]) { display: flex; flex: 1; flex-direction: column; gap: 0.9rem; }
+.sidebarContent:not([hidden]) { display: flex; flex: 1; flex-direction: column; gap: 0.9rem; min-height: 0; }
+.sidebarContent > :not(.history), .brand { flex-shrink: 0; }
 .newChat {
   min-height: 44px;
   width: 100%;
@@ -55,15 +56,20 @@
 }
 .newChat:hover { border-color: var(--accent); }
 .account { padding-inline: 0.4rem; }
-.contact { font-size: 0.875rem; }
-.contact summary { cursor: pointer; font-weight: 650; }
-.contact form { display: grid; gap: 0.4rem; margin-top: 0.65rem; }
 
-.history { flex: 1; min-width: 0; }
+.history {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+:is(.sidebar, .history) { scrollbar-width: none; }
+:is(.sidebar, .history)::-webkit-scrollbar { display: none; }
+.history:focus-visible { outline-offset: -2px; }
 .history h2, .history p { margin: 0 0.45rem 0.5rem; font-size: 0.875rem; }
 .history p, .note, .welcome p { color: var(--muted); }
 .history ul, .messages { margin: 0; padding: 0; list-style: none; }
-.history ul { max-height: 45vh; overflow: auto; }
 
 .history button {
   width: 100%;
@@ -416,6 +422,5 @@
   .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .skeletonWorkspace .skeletonSidebar :is(.skeletonStack, .skeletonNewChat) { display: none; }
   .sidebar { max-height: 40dvh; border-inline-end: 0; border-bottom: 1px solid var(--line); }
-  .history ul { max-height: 8rem; }
   .main { padding-block: 0.5rem; }
 }

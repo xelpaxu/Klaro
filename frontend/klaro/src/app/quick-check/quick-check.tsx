@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { servicePausedMessage } from "@/lib/service-messages";
 
 type Result =
   | { status: "reviewed_report_match"; maskedPaymentNumber: string; report: { sourcePlatform: string; summary: string } }
   | { status: "no_reviewed_match"; maskedPaymentNumber: string }
-  | { status: "invalid_request" | "rate_limited" | "check_unavailable" };
+  | { status: "invalid_request" | "rate_limited" | "check_unavailable" | "service_paused" };
 
 export default function QuickCheck() {
   const [number, setNumber] = useState("");
@@ -89,6 +90,7 @@ export default function QuickCheck() {
         {result?.status === "check_unavailable" && (
           <p className="klaro-muted mt-4">Klaro couldn’t complete the check. Try again.</p>
         )}
+        {result?.status === "service_paused" && <p className="klaro-muted mt-4">{servicePausedMessage}</p>}
       </div>
     </div>
   );

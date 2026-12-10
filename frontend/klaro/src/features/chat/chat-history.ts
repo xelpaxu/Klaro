@@ -1,3 +1,5 @@
+import { servicePausedMessage } from "@/lib/service-messages";
+
 export type CheckResult =
   | { status: "reviewed_report_match"; maskedPaymentNumber: string; report: { sourcePlatform: string; summary: string } }
   | { status: "no_reviewed_match"; maskedPaymentNumber: string }
@@ -33,6 +35,7 @@ async function historyRequest<T>(query: URLSearchParams, options?: RequestInit):
   const response = await fetch(`${endpoint}?${query}`, options);
   if (!response.ok) {
     const result = await response.json().catch(() => null);
+    if (result?.error === "service_paused") throw new Error(servicePausedMessage);
     if (result?.error === "auth_unavailable") {
       throw new Error("The server couldn’t reach Clerk to verify your session. Try again.");
     }
@@ -77,6 +80,7 @@ async function* chatEvents(path: string, payload: Record<string, string>, images
   });
   if (!response.ok || !response.body) {
     const failure = await response.json().catch(() => null);
+    if (failure?.error === "service_paused") throw new Error(servicePausedMessage);
     if (failure?.error === "invalid_images") throw new Error("Use up to three PNG, JPEG, or WebP screenshots totaling 3 MB.");
     if (path === "/api/chat/report-draft" && failure?.error !== "auth_unavailable") {
       throw new Error(response.status === 401 ? "Sign in again to prepare this draft." :

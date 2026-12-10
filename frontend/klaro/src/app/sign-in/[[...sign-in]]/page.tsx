@@ -22,50 +22,68 @@ export default function SignInPage() {
       </header>
 
       <main className={styles.layout}>
-        <div className={styles.intro}>
-          <Image className={styles.mascot} src={mascot} alt="" sizes="(max-width: 700px) 88px, 200px" />
-          <h1>Welcome to Klaro</h1>
-          <p>Chat with Kwago, check payment requests, and follow your scam reports.</p>
-        </div>
-
-        <div className={styles.auth}>
-          {configured ? (
-            <Suspense fallback={loading}>
-              <ClerkProvider signInUrl="/sign-in" afterSignOutUrl="/">
-                <ClerkLoading>{loading}</ClerkLoading>
-                <ClerkLoaded>
-                  <SignIn
-                    routing="path"
-                    path="/sign-in"
-                    forceRedirectUrl="/chat"
-                    signUpForceRedirectUrl="/chat"
-                    appearance={{
-                      variables: {
-                        colorBackground: "var(--panel)",
-                        colorForeground: "var(--ink)",
-                        colorMutedForeground: "var(--muted)",
-                        colorInput: "var(--panel)",
-                        colorInputForeground: "var(--ink)",
-                        colorPrimary: "var(--button)",
-                        colorPrimaryForeground: "var(--button-text)",
-                        fontFamily: "var(--font-hanken), sans-serif",
-                        borderRadius: "0.75rem",
-                      },
-                    }}
-                  />
-                </ClerkLoaded>
-                <ClerkFailed>
-                  <form className={styles.authError} action="/sign-in" method="get">
-                    <p role="alert">Sign-in couldn’t load. Reload the page to try again.</p>
-                    <button className="klaro-secondary" type="submit">Reload sign-in</button>
-                  </form>
-                </ClerkFailed>
-              </ClerkProvider>
-            </Suspense>
-          ) : (
-            <p role="status">Sign-in is temporarily unavailable.</p>
-          )}
-        </div>
+        <section className={styles.signIn} aria-label="Sign in to Klaro">
+          <Image className={styles.owl} src={mascot} alt="" sizes="230px" />
+          <div className={styles.auth}>
+            {configured ? (
+              <Suspense fallback={loading}>
+                <ClerkProvider signInUrl="/sign-in" afterSignOutUrl="/" localization={{
+                  signIn: {
+                    start: {
+                      title: "Sign in to Klaro",
+                      titleCombined: "Sign in to Klaro",
+                      subtitle: "Open Kwago Chat and manage your reports.",
+                      subtitleCombined: "Open Kwago Chat and manage your reports.",
+                    },
+                  },
+                }}>
+                  <ClerkLoading>{loading}</ClerkLoading>
+                  <ClerkLoaded>
+                    <SignIn
+                      routing="path"
+                      path="/sign-in"
+                      forceRedirectUrl="/chat"
+                      signUpForceRedirectUrl="/chat"
+                      appearance={{
+                        elements: {
+                          rootBox: styles.clerkRoot,
+                          cardBox: styles.clerkBox,
+                          card: styles.clerkCard,
+                          footer: styles.clerkFooter,
+                          headerTitle: styles.cardTitle,
+                          headerSubtitle: styles.cardSubtitle,
+                          socialButtons: styles.socialRow,
+                          socialButtonsBlockButton: styles.socialButton,
+                        },
+                        variables: {
+                          colorBackground: "var(--panel)",
+                          colorForeground: "var(--ink)",
+                          colorMutedForeground: "var(--muted)",
+                          colorInput: "var(--panel)",
+                          colorInputForeground: "var(--ink)",
+                          colorPrimary: "var(--button)",
+                          colorPrimaryForeground: "var(--button-text)",
+                          fontFamily: "var(--font-hanken), sans-serif",
+                          borderRadius: "0.4rem",
+                        },
+                      }}
+                    />
+                  </ClerkLoaded>
+                  <ClerkFailed>
+                    <form className={styles.authError} action="/sign-in" method="get">
+                      <p role="alert">Sign-in couldn’t load. Reload the page to try again.</p>
+                      <button className="klaro-secondary" type="submit">Reload sign-in</button>
+                    </form>
+                  </ClerkFailed>
+                </ClerkProvider>
+              </Suspense>
+            ) : (
+              <p role="status">Sign-in is temporarily unavailable.</p>
+            )}
+          </div>
+          <Image className={`${styles.owl} ${styles.leftWing}`} src={mascot} alt="" sizes="230px" />
+          <Image className={`${styles.owl} ${styles.rightWing}`} src={mascot} alt="" sizes="230px" />
+        </section>
       </main>
     </div>
   );
