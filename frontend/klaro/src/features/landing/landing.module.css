@@ -2,6 +2,20 @@
   --landing-width: min(100% - 2rem, 70rem);
 }
 
+.site:global(.klaro-surface) {
+  background:
+    radial-gradient(ellipse 46rem 38rem at 5% 10%, rgb(116 181 153 / 48%), transparent 72%),
+    radial-gradient(ellipse 40rem 34rem at 100% 58%, rgb(29 73 81 / 14%), transparent 74%),
+    var(--paper);
+}
+
+:global([data-theme="dark"]) .site:global(.klaro-surface) {
+  background:
+    radial-gradient(ellipse 42rem 34rem at 0% 12%, rgb(65 133 122 / 18%), transparent 72%),
+    radial-gradient(ellipse 36rem 30rem at 100% 58%, rgb(54 122 136 / 14%), transparent 74%),
+    var(--paper);
+}
+
 .site.site::after { content: none; }
 
 .main,
