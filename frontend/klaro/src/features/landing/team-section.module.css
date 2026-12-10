@@ -6,10 +6,26 @@
 .heading {
   margin: 0 0 clamp(1rem, 3vw, 2rem);
   color: var(--design-ink);
-  font-size: clamp(2rem, 6vw, 4.75rem);
+  font-size: clamp(2rem, 4vw, 4.75rem);
   line-height: 1;
   letter-spacing: -0.065em;
   text-align: center;
+}
+
+.avatar {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 68%;
+  aspect-ratio: 1;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgb(255 255 255 / 95%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 25%, var(--portrait-light), var(--portrait-dark));
+  box-shadow: 0 0 0 0.55rem rgb(255 255 255 / 14%), 0 0 0 1.1rem rgb(255 255 255 / 12%);
 }
 
 .members {
@@ -19,6 +35,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  max-width: 60rem;
+  margin: 0 auto;
 }
 
 .card {
@@ -46,20 +64,13 @@
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 5;
-  overflow: hidden;
+  overflow: visible;
   border-radius: clamp(0.625rem, 1.6vw, 1.25rem);
   background: var(--portrait-dark);
 }
 
+
 .monogram {
-  display: grid;
-  width: 68%;
-  aspect-ratio: 1;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 50%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 25%, var(--portrait-light), var(--portrait-dark));
-  box-shadow: 0 0 0 0.55rem rgb(255 255 255 / 14%), 0 0 0 1.1rem rgb(255 255 255 / 12%);
   color: var(--portrait-ink);
   font-family: var(--heading-font);
   font-size: clamp(1rem, 4.7vw, 3.75rem);
@@ -68,8 +79,9 @@
 }
 
 .photo {
-  object-fit: cover;
-  object-position: center 35%;
+  object-fit: contain;
+  object-position: center;
+  transform: translateY(-50%) scale(2);
 }
 
 .name {
@@ -80,4 +92,35 @@
   font-size: clamp(0.8125rem, 2vw, 1.5rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+.photoCircle,
+.photoPopout {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.photoCircle {
+  clip-path: ellipse(33.5% 26.7% at 50% 50%);
+}
+
+.photoPopout {
+  z-index: 2;
+  clip-path: inset(0 0 50% 0);
+}
+
+.photo {
+  object-fit: contain;
+  object-position: center;
+  transform: translateY(-20%) scale(1);
+}
+
+.card:first-child .photo {
+  transform: translateY(-6%) scale(1.1);
+}
+
+.card:nth-child(2) .photo {
+  transform: translateY(-23%) scale(1);
 }

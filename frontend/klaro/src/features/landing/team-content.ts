@@ -4,8 +4,8 @@ export const team: {
 } = {
   name: "Team Klaro",
   members: [
-    { name: "Nicole Khey Bengaora", photo: null },
-    { name: "Joelmar Grecia", photo: null },
-    { name: "Axel John Nuqui", photo: null },
+    { name: "Nicole Khey Bengaora", photo: "/team/nicolee.png" },
+    { name: "Joelmar Grecia", photo: "/team/joelm.png" },
+    { name: "Axel John Nuqui", photo: "/team/axell.png" },
   ],
 };
