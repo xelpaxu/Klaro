@@ -119,7 +119,9 @@ function Chat({ historyKey }: { historyKey: string }) {
   const [historyError, setHistoryError] = useState<Error | null>(null);
   const [threadError, setThreadError] = useState<{ id: string; message: string }>();
   const [sendError, setSendError] = useState("");
-  const [reportAnchor, setReportAnchor] = useState<{ threadId: string; replyId: string; images: File[] }>();
+  const [reportAnchor, setReportAnchor] = useState<{
+    threadId: string; replyId: string; images: File[]; recipientNumber?: string;
+  }>();
   const [importError, setImportError] = useState(false);
   const [importAttempt, retryImport] = useState(0);
   const [revision, refresh] = useState(0);
@@ -302,7 +304,10 @@ function Chat({ historyKey }: { historyKey: string }) {
           if (oldest) threadImages.current.delete(oldest);
         }
       }
-      if (reportReady && replyId) setReportAnchor({ threadId: payload.threadId, replyId, images });
+      if (reportReady && replyId) {
+        const recipientNumber = /^(?:0|\+?63)[ -]?9(?:[ -]?\d){9}$/.test(payload.text) ? payload.text : undefined;
+        setReportAnchor({ threadId: payload.threadId, replyId, images, recipientNumber });
+      }
       pendingMessage.current = null;
       loadingReply.current = payload.threadId;
       setActiveId(payload.threadId);
@@ -463,7 +468,7 @@ function Chat({ historyKey }: { historyKey: string }) {
                       )}
                       {reportAnchor?.threadId === activeId && reportAnchor?.replyId === message.id && (
                           <ChatReportDraft threadId={reportAnchor.threadId} replyId={reportAnchor.replyId}
-                            images={reportAnchor.images} />
+                            images={reportAnchor.images} recipientNumber={reportAnchor.recipientNumber} />
                       )}
                     </li>
                   ))}

@@ -4,6 +4,8 @@ import { readReportEvidence, reply, reportRpc } from "@/lib/report-access";
 import { moderatorContext } from "@/lib/moderation-auth";
 import { triageReport } from "@/lib/report-triage";
 import { isGeminiEnabled } from "@/lib/service-mode";
+import { decryptReportRecipient } from "@/lib/private-report-recipient";
+import { reportIncidentSchema } from "@/lib/report-incident";
 
 export const maxDuration = 60;
 
@@ -24,6 +26,22 @@ export async function GET(request: Request) {
   if (context.error) return context.error;
   const query = new URL(request.url).searchParams;
   try {
+    if (query.has("caseContext")) {
+      const id = z.uuid().safeParse(query.get("caseContext"));
+      if (!id.success) return reply({ error: "invalid_request" }, 400);
+      const result = await reportRpc(context, "klaro_moderation_case_incident", { target: id.data });
+      if (!result.ok) return reply({ error: "unavailable" }, 503);
+      const [row] = await result.json();
+      const secret = process.env.PAYMENT_LOOKUP_HMAC_SECRET;
+      const recipient = row?.recipient_ciphertext && secret ? decryptReportRecipient(row.recipient_ciphertext, secret) : null;
+      return reply({
+        conversationExcerpt: row?.conversation_excerpt ?? "",
+        recipient,
+        recipientUnavailable: Boolean(row?.recipient_ciphertext && !recipient),
+        incident: reportIncidentSchema.partial().safeParse(row?.incident_fields).data ?? {},
+      });
+    }
+
     if (query.has("evidence")) {
       const id = z.uuid().safeParse(query.get("evidence"));
       if (!id.success) return reply({ error: "invalid_request" }, 400);

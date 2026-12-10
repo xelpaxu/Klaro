@@ -7,10 +7,11 @@ import { listReports, reportStatuses, submitReport } from "@/features/reports/su
 import LookupProgress, { type ProgressStep } from "./lookup-progress";
 import styles from "./chat.module.css";
 
-export default function ChatReportDraft({ threadId, replyId, images }: {
+export default function ChatReportDraft({ threadId, replyId, images, recipientNumber }: {
   threadId: string;
   replyId: string;
   images: readonly File[];
+  recipientNumber?: string;
 }) {
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [draft, setDraft] = useState<ReportDraft>();
@@ -147,8 +148,30 @@ export default function ChatReportDraft({ threadId, replyId, images }: {
               <textarea className="klaro-field" name="details" defaultValue={draft.details} rows={4} maxLength={3000}
                 placeholder="Describe what they asked for, what you did, and what happened afterward." required />
             </label>
+            <label>Conversation summary <span>(optional)</span>
+              <textarea className="klaro-field" name="conversationSummary" rows={3} maxLength={800}
+                defaultValue={draft.conversationSummary} />
+            </label>
+            {([
+              ["incidentType", "Suspected scam or event", 100],
+              ["paymentMethod", "Payment method and provider", 100],
+              ["paymentStatus", "Payment status", 100],
+              ["amount", "Amount and currency", 100],
+              ["impact", "Outcome or harm", 250],
+            ] as const).map(([name, label, maxLength]) => (
+              <label key={name}>{label} <span>(optional)</span>
+                <input className="klaro-field" name={name} defaultValue={draft[name]} maxLength={maxLength} />
+              </label>
+            ))}
             <label>Recipient GCash number <span>(optional)</span>
-              <input className="klaro-field" name="paymentNumber" type="tel" autoComplete="off" maxLength={64} />
+              <input className="klaro-field" name="paymentNumber" type="tel" autoComplete="off" maxLength={64}
+                defaultValue={recipientNumber} />
+              <span>Confirm or clear this number before sharing it with moderators. Numbers in saved chats are masked.</span>
+            </label>
+            <label>Your messages for the moderator <span>(optional)</span>
+              <textarea className="klaro-field" name="conversationExcerpt" defaultValue={draft.conversationExcerpt}
+                rows={5} maxLength={6000} />
+              <span>Review, edit, or clear this excerpt before submitting.</span>
             </label>
             {images.length > 0 && (
               <label>Include a screenshot from this chat <span>(optional)</span>

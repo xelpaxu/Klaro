@@ -29,7 +29,22 @@ const lookupStepDuration = { lookup: 550, review: 400, save: 200 };
 export type LookupStep = keyof typeof lookupStepDuration;
 const reportStepDuration = { report_read: 400, report_extract: 500, report_review: 200 };
 export type ReportDraftStep = keyof typeof reportStepDuration;
-export type ReportDraft = { platform: string; details: string; questions: string[]; ready: boolean };
+export type ReportIncident = {
+  conversationSummary?: string;
+  incidentType?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  amount?: string;
+  impact?: string;
+};
+
+export type ReportDraft = ReportIncident & {
+  platform: string;
+  details: string;
+  questions: string[];
+  conversationExcerpt?: string;
+  ready: boolean;
+};
 
 async function historyRequest<T>(query: URLSearchParams, options?: RequestInit): Promise<T> {
   const response = await fetch(`${endpoint}?${query}`, options);

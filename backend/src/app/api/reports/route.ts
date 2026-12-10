@@ -5,14 +5,17 @@ import { createHash, createHmac } from "node:crypto";
 import { isEvidenceImage } from "@/lib/evidence-image";
 import { z } from "zod";
 import { paymentIdentifier, paymentNumberSchema } from "@/lib/payment-check";
+import { encryptReportRecipient } from "@/lib/private-report-recipient";
+import { reportIncidentSchema } from "@/lib/report-incident";
 
 export const maxDuration = 60;
 
-const submissionSchema = z.object({
+const submissionSchema = reportIncidentSchema.partial().extend({
   submission: z.uuid(),
   platform: z.string().trim().min(1).max(80),
   details: z.string().trim().min(1).max(3000),
   paymentNumber: z.union([z.literal(""), paymentNumberSchema]),
+  conversationExcerpt: z.string().trim().max(6000).optional().default(""),
 });
 
 export async function GET(request: Request) {
@@ -52,12 +55,14 @@ export async function POST(request: Request) {
     return reply({ error: "invalid_evidence" }, 400);
   }
 
-  const { submission, platform, details, paymentNumber } = parsed.data;
+  const { submission, platform, details, paymentNumber, conversationExcerpt, ...incidentInputs } = parsed.data;
+  const incident = Object.fromEntries(Object.entries(incidentInputs).filter(([, value]) => Boolean(value)));
   const payment = paymentNumber ? paymentIdentifier(paymentNumber, secret) : null;
   const evidenceDigest = file ? createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex") : null;
-  const fingerprint = createHmac("sha256", secret)
-    .update(JSON.stringify([platform, details, payment?.digest, file?.type, evidenceDigest]))
-    .digest("hex");
+  const fingerprintFields: unknown[] = [platform, details, payment?.digest, file?.type, evidenceDigest];
+  if (conversationExcerpt) fingerprintFields.push(conversationExcerpt);
+  if (Object.keys(incident).length) fingerprintFields.push({ incident });
+  const fingerprint = createHmac("sha256", secret).update(JSON.stringify(fingerprintFields)).digest("hex");
   const evidencePath = file ? `${context.owner}/${submission}/${evidenceDigest}` : null;
   try {
     if (file && evidencePath) {
@@ -67,10 +72,13 @@ export async function POST(request: Request) {
         if (uploaded.status !== 409 && failure?.error !== "Duplicate") return reply({ error: "unavailable" }, 503);
       }
     }
-    const result = await supabaseRequest(context, "/rest/v1/rpc/klaro_submit_report", JSON.stringify({
+    const result = await supabaseRequest(context, "/rest/v1/rpc/klaro_submit_report_with_incident", JSON.stringify({
       report_owner: context.owner, submission, fingerprint, platform, details,
       payment_digest: payment?.digest ?? null, masked_number: payment?.maskedPaymentNumber ?? null,
       evidence_path: evidencePath, evidence_type: file?.type ?? null, evidence_size: file?.size ?? null,
+      conversation_excerpt: conversationExcerpt,
+      recipient_ciphertext: paymentNumber ? encryptReportRecipient(paymentNumber, secret) : null,
+      incident_fields: incident,
     }), "application/json");
     if (result.ok) {
       const [saved] = await result.json();

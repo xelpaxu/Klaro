@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { ReportIncident } from "@/features/chat/chat-history";
 import { servicePausedMessage } from "@/lib/service-messages";
 import styles from "./moderation.module.css";
 import { CaseListSkeleton } from "./moderation-skeleton";
@@ -184,7 +185,7 @@ export default function ModerationQueue() {
   }
 
   return (
-    <div className={styles.board}>
+    <div className={active ? `${styles.board} ${styles.caseBoard}` : styles.board}>
       {error && <p role="alert" className={styles.notice}>{error}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {active && page ? (
@@ -205,19 +206,20 @@ export default function ModerationQueue() {
             }} />
         </>
       ) : (
-        <>
-          <header className={styles.heading}>
-            <h1 id="queue-title" tabIndex={-1}>Report queue</h1>
-            <button className="klaro-secondary" type="button" disabled={paging || loading} onClick={refreshQueue}>
-              {loading && page ? "Refreshing…" : "Refresh"}
-            </button>
-          </header>
+        <div className={styles.queueLayout}>
           <nav className={styles.queueNav} aria-label="Report status">
             {statusOrder.map((value) => (
               <button type="button" key={value} aria-current={status === value ? "true" : undefined}
                 disabled={paging} onClick={() => changeStatus(value)}>{statuses[value]}</button>
             ))}
           </nav>
+          <div className={styles.queueContent}>
+          <header className={styles.heading}>
+            <h1 id="queue-title" tabIndex={-1}>Report queue</h1>
+            <button className="klaro-secondary" type="button" disabled={paging || loading} onClick={refreshQueue}>
+              {loading && page ? "Refreshing…" : "Refresh"}
+            </button>
+          </header>
           {!page && loading && <CaseListSkeleton />}
           {page && (page.reports.length ? (
             <>
@@ -252,12 +254,121 @@ export default function ModerationQueue() {
               )}
             </>
           ) : <div className={styles.empty}><h2>No reports in this queue</h2></div>)}
-        </>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
+
+type CaseContext = {
+  conversationExcerpt: string;
+  recipient: string | null;
+  recipientUnavailable: boolean;
+  incident: ReportIncident;
+};
+
+function CaseMaterial({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(false);
+
+  return (
+    <>
+      <button type="button" className={styles.materialButton} aria-haspopup="dialog" onClick={() => {
+        setOpened(true);
+        dialog.current?.showModal();
+      }}>
+        <span><strong>{title}</strong><small>{hint}</small></span>
+        <span aria-hidden="true">↗</span>
+      </button>
+      <dialog ref={dialog} aria-label={title} className={styles.materialDialog} onClose={() => setOpened(false)}>
+        <header>
+          <h3>{title}</h3>
+          <button type="button" className="klaro-secondary" onClick={() => dialog.current?.close()}>Close</button>
+        </header>
+        {opened && <div className={styles.materialContent}>{children}</div>}
+      </dialog>
+    </>
+  );
+}
+
+function PrivateCaseContext({ report, children }: { report: Report; children: ReactNode }) {
+  const { id, masked_number: maskedNumber } = report;
+  const [context, setContext] = useState<CaseContext>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${endpoint}?caseContext=${id}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Case context unavailable");
+        const result: CaseContext = await response.json();
+        if (!controller.signal.aborted) setContext(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [id, attempt]);
+
+  const incident = context?.incident;
+  const facts = [
+    ["Suspected scam or event", incident?.incidentType],
+    ["Platform", report.platform],
+    ["Payment method", incident?.paymentMethod],
+    ["Payment status", incident?.paymentStatus],
+    ["Amount", incident?.amount],
+    ["Outcome or harm", incident?.impact],
+  ];
+
+  return (
+    <>
+      <section className={styles.caseOverview}>
+        <h3>Conversation summary</h3>
+        <p className={`${styles.reportText} ${styles.summaryPreview}`}>
+          {incident?.conversationSummary || report.details || "No description provided."}
+        </p>
+        <dl className={styles.caseFacts}>
+          {facts.map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value || (context ? "Not provided" : "—")}</dd></div>
+          ))}
+        </dl>
+      </section>
+      {failed && (
+        <p role="status">Private case details couldn’t load.{" "}
+          <button type="button" className="klaro-secondary" onClick={() => {
+            setFailed(false);
+            setAttempt((count) => count + 1);
+          }}>Retry</button>
+        </p>
+      )}
+      <div className={styles.caseMaterials}>
+        <CaseMaterial title="Submitted report" hint="Full account and recipient">
+          {incident?.conversationSummary && (
+            <section><h4>Conversation summary</h4><p className={styles.reportText}>{incident.conversationSummary}</p></section>
+          )}
+          <section><h4>Incident description</h4><p className={styles.reportText}>{report.details || "No description provided."}</p></section>
+          {context?.recipient ? (
+            <details>
+              <summary>View submitted recipient number ({maskedNumber ?? "private"})</summary>
+              <p><code>{context.recipient}</code></p>
+            </details>
+          ) : maskedNumber && (
+            <p>Recipient number {maskedNumber}. {context?.recipientUnavailable && "The full number couldn’t be opened."}</p>
+          )}
+        </CaseMaterial>
+        <CaseMaterial title="Reporter’s messages" hint="Submitted chat excerpt">
+          {failed ? <p>Private case details couldn’t load.</p> :
+            !context ? <p role="status">Loading private case details…</p> :
+              <p className={styles.reportText}>{context.conversationExcerpt || "No conversation excerpt was submitted with this report."}</p>}
+        </CaseMaterial>
+        {children}
+      </div>
+    </>
+  );
+}
 
 function ReportReview({ report, triageEnabled, paging, onSaved }: {
   report: Report;
@@ -269,7 +380,6 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
   const [decision, setDecision] = useState<Status | "">("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [showEvidence, setShowEvidence] = useState(false);
   const [evidenceError, setEvidenceError] = useState(false);
 
   async function update(payload: { action: "review" | "triage" } & Record<string, unknown>, success: string) {
@@ -318,63 +428,62 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
         </div>
       </header>
 
-      <nav className={styles.caseLinks} aria-label="Case sections">
-        <button type="button" onClick={() => document.getElementById("case-evidence")?.focus()}>Evidence</button>
-        <button type="button" onClick={() => document.getElementById("case-triage")?.focus()}>AI triage</button>
-        {choices.length > 0 && <button type="button" onClick={() => document.getElementById("case-decision")?.focus()}>
-          Decision
-        </button>}
-      </nav>
       <div className={styles.caseBody}>
-        <section id="case-evidence" tabIndex={-1}>
-          <h3>Original report</h3>
-          <p className={styles.reportText}>{report.details || "No description provided."}</p>
+        <PrivateCaseContext report={report}>
           {report.has_evidence && (
-            <button className="klaro-secondary" type="button" aria-expanded={showEvidence}
-              onClick={() => { setEvidenceError(false); setShowEvidence((visible) => !visible); }}>
-              {showEvidence ? "Hide screenshot" : "View private screenshot"}
-            </button>
+            <CaseMaterial title="Private screenshot" hint="Submitted evidence">
+              {evidenceError ? <p role="alert">The screenshot could not be loaded.{" "}
+                <button type="button" className="klaro-secondary" onClick={() => setEvidenceError(false)}>Retry</button>
+              </p> : <Image unoptimized src={`${endpoint}?evidence=${report.id}`} alt="Screenshot submitted as report evidence"
+                width={1000} height={700} className={styles.evidence} onError={() => setEvidenceError(true)} />}
+            </CaseMaterial>
           )}
-          {showEvidence && (evidenceError ? <p role="alert">The screenshot could not be loaded.</p> :
-            <Image unoptimized src={`${endpoint}?evidence=${report.id}`} alt="Screenshot submitted as report evidence"
-              width={1000} height={700} className={styles.evidence} onError={() => setEvidenceError(true)} />)}
-        </section>
-
-        <section id="case-triage" tabIndex={-1} className={styles.triage}>
-          <h3>AI triage</h3>
-          <p className={styles.meta}>Advisory findings for human review</p>
-          {report.findings ? (
-            <>
-              <p><strong>{assessments[report.findings.assessment]}</strong></p>
-              <p>{report.findings.summary}</p>
-              {report.findings.warningSigns.length > 0 && <ul>{report.findings.warningSigns.map((sign, index) => <li key={index}>{sign}</li>)}</ul>}
-              {report.findings.extractedText && <details><summary>Extracted screenshot text</summary>
-                <p className={styles.reportText}>{report.findings.extractedText}</p>
-              </details>}
-              <p className={styles.meta}>{report.triage_model}</p>
-            </>
-          ) : (
-            <>
-              <p>{!triageEnabled ? "AI triage is disabled. Review the original report manually." :
-                report.triage_state === "running" ? "Triage is running. Refresh for the result." :
-                "No triage result available. You can still review the report manually."}</p>
-              {triageEnabled && (report.status === "pending" || report.status === "needs_information")
-                && report.triage_state !== "running" && (
-                <button type="button" disabled={busy || paging} className="klaro-secondary"
-                  onClick={() => update({ action: "triage", reference: report.reference }, "Triage requested. Refresh for the result.")}>
-                  Run AI triage
-                </button>
-              )}
-            </>
+          {(report.findings || triageEnabled) && (
+            <CaseMaterial title="AI evidence notes" hint="Warning signs and screenshot text">
+              <div className={styles.triage}>
+                {report.findings ? (
+                  <>
+                    <p><strong>{assessments[report.findings.assessment]}</strong></p>
+                    <p>{report.findings.summary}</p>
+                    {report.findings.warningSigns.length > 0 && (
+                      <ul>{report.findings.warningSigns.map((sign, index) => <li key={index}>{sign}</li>)}</ul>
+                    )}
+                    {report.findings.extractedText && (
+                      <details>
+                        <summary>Extracted screenshot text</summary>
+                        <p className={styles.reportText}>{report.findings.extractedText}</p>
+                      </details>
+                    )}
+                    <p className={styles.meta}>{report.triage_model}</p>
+                  </>
+                ) : (
+                  <>
+                    <p>{!triageEnabled ? "AI evidence scanning is disabled." :
+                      report.triage_state === "running" ? "The scan is running. Refresh for the result." :
+                      "No AI evidence notes are available."}</p>
+                    {triageEnabled && (report.status === "pending" || report.status === "needs_information")
+                      && report.triage_state !== "running" && (
+                      <button type="button" disabled={busy || paging} className="klaro-secondary"
+                        onClick={() => update({ action: "triage", reference: report.reference }, "Evidence scan requested. Refresh for the result.")}>
+                        Scan evidence
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </CaseMaterial>
           )}
-        </section>
-
-        {report.last_reason && <section><h3>Last decision reason</h3><p className={styles.reportText}>{report.last_reason}</p></section>}
-        {report.public_summary && <section><h3>Public summary</h3><p className={styles.reportText}>{report.public_summary}</p></section>}
+          {(report.last_reason || report.public_summary) && (
+            <CaseMaterial title="Previous decision" hint="Review notes and public summary">
+              {report.last_reason && <section><h4>Last decision reason</h4><p className={styles.reportText}>{report.last_reason}</p></section>}
+              {report.public_summary && <section><h4>Public summary</h4><p className={styles.reportText}>{report.public_summary}</p></section>}
+            </CaseMaterial>
+          )}
+        </PrivateCaseContext>
       </div>
 
       {choices.length > 0 && (
-        <form id="case-decision" tabIndex={-1} onSubmit={submit} className={styles.decision}>
+        <form onSubmit={submit} className={styles.decision}>
           <h3>Moderator decision</h3>
           <fieldset disabled={busy || paging}>
             <div className={styles.decisionField}>
@@ -392,7 +501,7 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
               </label>
             )}
             <label>Private reason
-              <textarea className="klaro-field" name="reason" required maxLength={1000} rows={3} />
+              <textarea className="klaro-field" name="reason" required maxLength={1000} rows={2} />
             </label>
             <button className="klaro-primary" type="submit">{busy ? "Saving…" : "Record decision"}</button>
           </fieldset>
