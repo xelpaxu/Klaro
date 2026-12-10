@@ -20,6 +20,8 @@ export type HistoryPage = {
 
 export type ThreadPage = { messages: Message[]; next: string | null };
 
+export class ChatHistorySessionError extends Error {}
+
 const endpoint = "/api/chat/history";
 const lookupStepDuration = { lookup: 550, review: 400, save: 200 };
 export type LookupStep = keyof typeof lookupStepDuration;
@@ -34,8 +36,8 @@ async function historyRequest<T>(query: URLSearchParams, options?: RequestInit):
     if (result?.error === "auth_unavailable") {
       throw new Error("The server couldn’t reach Clerk to verify your session. Try again.");
     }
-    throw new Error(response.status === 401 ? "Sign in again to access your chats." :
-      response.status === 409 ? "This chat could not be updated. Refresh and retry." :
+    if (response.status === 401) throw new ChatHistorySessionError("Chat history is unavailable right now.");
+    throw new Error(response.status === 409 ? "This chat could not be updated. Refresh and retry." :
       "Chat history is unavailable. Try again.");
   }
   return response.json();

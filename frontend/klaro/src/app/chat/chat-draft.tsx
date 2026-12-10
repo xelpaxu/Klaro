@@ -19,6 +19,7 @@ import {
   writeDraft,
 } from "@/features/chat/kwago-draft";
 import {
+  ChatHistorySessionError,
   importLocalChats,
   listChats,
   listMessages,
@@ -117,7 +118,7 @@ function Chat({ historyKey }: { historyKey: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [historyError, setHistoryError] = useState("");
+  const [historyError, setHistoryError] = useState<Error | null>(null);
   const [threadError, setThreadError] = useState<{ id: string; message: string }>();
   const [sendError, setSendError] = useState("");
   const [reportAnchor, setReportAnchor] = useState<{ threadId: string; replyId: string; images: File[] }>();
@@ -181,9 +182,9 @@ function Chat({ historyKey }: { historyKey: string }) {
       listChats(query, undefined, controller.signal).then((page) => {
         if (controller.signal.aborted) return;
         setHistory({ ...page, query });
-        setHistoryError("");
+        setHistoryError(null);
       }).catch((error: Error) => {
-        if (!controller.signal.aborted) setHistoryError(error.message);
+        if (!controller.signal.aborted) setHistoryError(error);
       });
     }, query ? 240 : 0);
     return () => {
@@ -226,9 +227,9 @@ function Chat({ historyKey }: { historyKey: string }) {
         conversations: [...current.conversations, ...page.conversations.filter((item) =>
           !current.conversations.some(({ id }) => id === item.id))],
       });
-      setHistoryError("");
+      setHistoryError(null);
     } catch (error) {
-      setHistoryError(error instanceof Error ? error.message : "History could not load.");
+      setHistoryError(error instanceof Error ? error : new Error("History could not load."));
     } finally {
       setPagingHistory(false);
     }
@@ -365,7 +366,7 @@ function Chat({ historyKey }: { historyKey: string }) {
           <div id={`${sidebarId}-search`} hidden={!searchOpen}>
             <input className="klaro-field" type="search" aria-label="Search chat history"
               placeholder="Search chats" value={search} maxLength={100}
-              onChange={(event) => { setHistoryError(""); setSearch(event.target.value); }} />
+              onChange={(event) => { setHistoryError(null); setSearch(event.target.value); }} />
           </div>
           <div className={styles.history}>
             <h2>History</h2>
@@ -375,8 +376,10 @@ function Chat({ historyKey }: { historyKey: string }) {
               </p>
             )}
             {historyError && (
-              <p role="status">{historyError}{" "}
-                <button type="button" onClick={() => refresh((count) => count + 1)}>Retry history</button>
+              <p role="status">{historyError.message}{" "}
+                {!(historyError instanceof ChatHistorySessionError) && (
+                  <button type="button" onClick={() => refresh((count) => count + 1)}>Retry history</button>
+                )}
               </p>
             )}
             {loadedHistory?.conversations.length ? (
