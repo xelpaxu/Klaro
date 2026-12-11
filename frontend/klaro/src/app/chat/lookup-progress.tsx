@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { FileCheck2, FileText, MessageSquare, ScanSearch, ShieldCheck } from "@/components/icons";
 import type { LookupStep, ReportDraftStep } from "@/features/chat/chat-history";
 import styles from "./chat.module.css";
@@ -63,7 +64,7 @@ export default function LookupProgress({ steps, report = false, complete = false
 
   return (
     <section className={styles.progress} aria-label={report ? "Report activity" : "Payment check activity"}>
-      <div className={styles.progressBrand}><ShieldCheck width={19} height={19} /></div>
+      <Image className={styles.progressBrand} src="/owl.gif" width={361} height={271} alt="" unoptimized />
       <div className={styles.progressBody}>
         <p className={styles.progressTitle}>{report ? "Klaro report activity" : "Checking your payment request"}</p>
         <p className="sr-only" role="status">{complete ? details[activeStep].done : details[activeStep].active}</p>
