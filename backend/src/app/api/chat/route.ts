@@ -1,4 +1,5 @@
 import { chatEventStream } from "@/lib/chat-event-stream";
+import { offTopicCategory, offTopicReply } from "@/lib/chat-scope";
 import { readChatInput } from "@/lib/chat-input";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -64,9 +65,11 @@ export async function POST(request: Request) {
       if (index < 0) throw new Error("Chat turn not found in recent messages");
 
       const history = rows.slice(index + 1, index + 9).reverse();
-      const response = await generateChatReply(context.owner, text, history, (status, step) => {
-        emit({ type: "status", text: status, step });
-      }, signal, input.images);
+      const scopeCategory = !input.images.length && !paymentCheck && !identifierCheck ? offTopicCategory(text) : null;
+      const response = scopeCategory ? { text: offTopicReply, finding: null } :
+        await generateChatReply(context.owner, text, history, (status, step) => {
+          emit({ type: "status", text: status, step });
+        }, signal, input.images);
       if (signal.aborted) return;
 
       emit({ type: "status", text: "Saving Kwago’s reply…", step: "save" });
@@ -80,6 +83,8 @@ export async function POST(request: Request) {
         const existing = (await latestMessages(context, threadId)).find(({ id }) => id === assistantId);
         if (!existing) throw new Error("Chat reply conflict");
         reportReady = hasReportDraft(existing.body);
+      } else if (scopeCategory) {
+        console.info(JSON.stringify({ event: "kwago_off_topic_blocked", category: scopeCategory }));
       }
       emit({ type: "done", replyId: assistantId, reportReady });
     } catch (error) {

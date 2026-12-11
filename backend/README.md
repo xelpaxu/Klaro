@@ -137,6 +137,8 @@ A successful check returns `reviewed_report_match` or `no_reviewed_match`. The l
 
 ## Reporting and AI behavior
 
+- Kwago replies locally to recognizable off-topic requests such as coding, creative writing, homework, trivia, weather, entertainment recommendations, and trip planning. Search backend logs for `kwago_off_topic_blocked` and group by `category` to track those requests. The log excludes message text and user identifiers. Ambiguous messages still go through the regular chat flow.
+
 - Chat accepts up to three PNG, JPEG, or WebP screenshots totaling 3 MB. Users confirm recipient numbers from screenshots by typing them. Chat history stores text and masked match results.
 - Reports accept one optional private screenshot. Users review the draft before submitting. New reports start in Pending review.
 - Kwago can ask which payment app or provider was used. The editable report records that answer in Payment method and provider, alongside the optional recipient number.
