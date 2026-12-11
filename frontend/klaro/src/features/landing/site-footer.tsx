@@ -11,6 +11,8 @@ export default function SiteFooter() {
           <Link href="/#klaro-tools">How it works</Link>
           <Link href="/#for-marketplaces">For marketplaces</Link>
           <Link href="/#team">Team</Link>
+          <Link href="/privacy">Privacy policy</Link>
+          <Link href="/data-deletion">Data deletion</Link>
         </nav>
       </div>
     </footer>
