@@ -282,27 +282,12 @@ type CaseContext = {
   identifiers?: string[];
 };
 
-function CaseMaterial({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [opened, setOpened] = useState(false);
-
+function CaseSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <button type="button" className={styles.materialButton} aria-haspopup="dialog" onClick={() => {
-        setOpened(true);
-        dialog.current?.showModal();
-      }}>
-        <span><strong>{title}</strong><small>{hint}</small></span>
-        <span aria-hidden="true">↗</span>
-      </button>
-      <dialog ref={dialog} aria-label={title} className={styles.materialDialog} onClose={() => setOpened(false)}>
-        <header>
-          <h3>{title}</h3>
-          <button type="button" className="klaro-secondary" onClick={() => dialog.current?.close()}>Close</button>
-        </header>
-        {opened && <div className={styles.materialContent}>{children}</div>}
-      </dialog>
-    </>
+    <section className={styles.caseSection}>
+      <h3>{title}</h3>
+      {children}
+    </section>
   );
 }
 
@@ -338,18 +323,32 @@ function PrivateCaseContext({ report, children }: { report: Report; children: Re
 
   return (
     <>
-      <section className={styles.caseOverview}>
-        <h3>Conversation summary</h3>
-        <p className={`${styles.reportText} ${styles.summaryPreview}`}>
-          {incident?.conversationSummary || report.details || "No description provided."}
-        </p>
+      <CaseSection title="Submitted report">
+        <p className={styles.reportText}>{report.details || "No description provided."}</p>
+        {incident?.conversationSummary && (
+          <div>
+            <h4>Conversation summary</h4>
+            <p className={styles.reportText}>{incident.conversationSummary}</p>
+          </div>
+        )}
         <dl className={styles.caseFacts}>
           {facts.map(([label, value]) => (
             <div key={label}><dt>{label}</dt><dd>{value || (context ? "Not provided" : "—")}</dd></div>
           ))}
         </dl>
         {!!context?.patterns?.length && <p className={styles.meta}>Detected tactics for review · {context.patterns.join(", ")}</p>}
-      </section>
+        {!!context?.identifiers?.length && (
+          <div><h4>Reported identifiers</h4><ul>{context.identifiers.map((value) => <li key={value}>{value}</li>)}</ul></div>
+        )}
+        {context?.recipient ? (
+          <details className={styles.recipientDetails}>
+            <summary>Show full recipient number ({maskedNumber ?? "private"})</summary>
+            <p><code>{context.recipient}</code></p>
+          </details>
+        ) : maskedNumber && (
+          <p>Recipient number {maskedNumber}. {context?.recipientUnavailable && "The full number couldn’t be opened."}</p>
+        )}
+      </CaseSection>
       {failed && (
         <p role="status">Private case details couldn’t load.{" "}
           <button type="button" className="klaro-secondary" onClick={() => {
@@ -358,31 +357,14 @@ function PrivateCaseContext({ report, children }: { report: Report; children: Re
           }}>Retry</button>
         </p>
       )}
-      <div className={styles.caseMaterials}>
-        <CaseMaterial title="Submitted report" hint="Full account and recipient">
-          {!!context?.identifiers?.length && (
-            <section><h4>Reported identifiers</h4><ul>{context.identifiers.map((value) => <li key={value}>{value}</li>)}</ul></section>
-          )}
-          {incident?.conversationSummary && (
-            <section><h4>Conversation summary</h4><p className={styles.reportText}>{incident.conversationSummary}</p></section>
-          )}
-          <section><h4>Incident description</h4><p className={styles.reportText}>{report.details || "No description provided."}</p></section>
-          {context?.recipient ? (
-            <details>
-              <summary>View submitted recipient number ({maskedNumber ?? "private"})</summary>
-              <p><code>{context.recipient}</code></p>
-            </details>
-          ) : maskedNumber && (
-            <p>Recipient number {maskedNumber}. {context?.recipientUnavailable && "The full number couldn’t be opened."}</p>
-          )}
-        </CaseMaterial>
-        <CaseMaterial title="Reporter’s messages" hint="Submitted chat excerpt">
-          {failed ? <p>Private case details couldn’t load.</p> :
-            !context ? <p role="status">Loading private case details…</p> :
-              <p className={styles.reportText}>{context.conversationExcerpt || "No conversation excerpt was submitted with this report."}</p>}
-        </CaseMaterial>
-        {children}
-      </div>
+      {!failed && (
+        <CaseSection title="Reporter’s messages">
+          {context
+            ? <p className={styles.reportText}>{context.conversationExcerpt || "No conversation excerpt was submitted with this report."}</p>
+            : <p role="status">Loading private case details…</p>}
+        </CaseSection>
+      )}
+      {children}
     </>
   );
 }
@@ -448,15 +430,15 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
       <div className={styles.caseBody}>
         <PrivateCaseContext report={report}>
           {report.has_evidence && (
-            <CaseMaterial title="Private screenshot" hint="Submitted evidence">
+            <CaseSection title="Private screenshot">
               {evidenceError ? <p role="alert">The screenshot could not be loaded.{" "}
                 <button type="button" className="klaro-secondary" onClick={() => setEvidenceError(false)}>Retry</button>
               </p> : <Image unoptimized src={`${endpoint}?evidence=${report.id}`} alt="Screenshot submitted as report evidence"
                 width={1000} height={700} className={styles.evidence} onError={() => setEvidenceError(true)} />}
-            </CaseMaterial>
+            </CaseSection>
           )}
           {(report.findings || triageEnabled) && (
-            <CaseMaterial title="AI evidence notes" hint="Warning signs and screenshot text">
+            <CaseSection title="AI evidence notes">
               <div className={styles.triage}>
                 {report.findings ? (
                   <>
@@ -466,10 +448,10 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
                       <ul>{report.findings.warningSigns.map((sign, index) => <li key={index}>{sign}</li>)}</ul>
                     )}
                     {report.findings.extractedText && (
-                      <details>
-                        <summary>Extracted screenshot text</summary>
+                      <div>
+                        <h4>Extracted screenshot text</h4>
                         <p className={styles.reportText}>{report.findings.extractedText}</p>
-                      </details>
+                      </div>
                     )}
                     <p className={styles.meta}>{report.triage_model}</p>
                   </>
@@ -488,13 +470,13 @@ function ReportReview({ report, triageEnabled, paging, onSaved }: {
                   </>
                 )}
               </div>
-            </CaseMaterial>
+            </CaseSection>
           )}
           {(report.last_reason || report.public_summary) && (
-            <CaseMaterial title="Previous decision" hint="Review notes and public summary">
+            <CaseSection title="Previous decision">
               {report.last_reason && <section><h4>Last decision reason</h4><p className={styles.reportText}>{report.last_reason}</p></section>}
               {report.public_summary && <section><h4>Public summary</h4><p className={styles.reportText}>{report.public_summary}</p></section>}
-            </CaseMaterial>
+            </CaseSection>
           )}
         </PrivateCaseContext>
       </div>

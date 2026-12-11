@@ -1,6 +1,6 @@
 "use client";
 
-import { UserButton, useAuth } from "@clerk/nextjs";
+import { UserButton, useAuth, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ScanSearch, ShieldAlert } from "@/components/icons";
@@ -42,6 +42,22 @@ const platformIcons = [
   ["youtube", /\byoutube\b/i], ["discord", /\bdiscord\b/i], ["reddit", /\breddit\b/i], ["linkedin", /\blinkedin\b/i],
 ] as const;
 
+function lookupIntro(result: CheckResult, name?: string | null) {
+  const greeting = name ? `Here are the lookup results, ${name}.` : "Here are the lookup results.";
+  switch (result.status) {
+    case "reviewed_report_match":
+    case "identifier_match":
+      return `${greeting} Klaro found an approved report for this identifier.`;
+    case "pattern_similarity":
+      return `${greeting} An approved report describes similar tactics.`;
+    case "no_reviewed_match":
+    case "identifier_no_match":
+      return `${greeting} Klaro found no approved report for this identifier.`;
+    default:
+      return name ? `I couldn’t complete the lookup, ${name}.` : "I couldn’t complete the lookup.";
+  }
+}
+
 function LookupFinding({ result }: { result: CheckResult }) {
   const report = "report" in result ? result.report : null;
   const subject = "maskedPaymentNumber" in result ? { label: "Payment recipient", value: result.maskedPaymentNumber }
@@ -61,17 +77,25 @@ function LookupFinding({ result }: { result: CheckResult }) {
         </div>
         {subject && <dl className={styles.lookupRecipient}><dt>{subject.label}</dt><dd>{subject.value}</dd></dl>}
         {report && (
-          <div className={styles.lookupEvidence}>
-            <div className={styles.lookupPlatform}>
-              {brand && <span><Image src={`/platforms/${brand}.svg`} width={17} height={17} alt="" /></span>}
-              <strong>{report.sourcePlatform}</strong>
+          <dl className={styles.lookupEvidence}>
+            <div>
+              <dt>Reported on</dt>
+              <dd className={styles.lookupPlatform}>
+                {brand && <span><Image src={`/platforms/${brand}.svg`} width={17} height={17} alt="" /></span>}
+                <strong>{report.sourcePlatform}</strong>
+              </dd>
             </div>
             {result.status === "reviewed_report_match" && result.reportCount !== undefined && (
-              <p className={styles.lookupCount}>{result.reportCount} approved {result.reportCount === 1 ? "report" : "reports"} for this number</p>
+              <div><dt>Approved reports for this number</dt><dd>{result.reportCount}</dd></div>
             )}
-            <p>{report.summary}</p>
-            {patterns.length > 0 && <ul className={styles.lookupPatterns}>{patterns.map((pattern) => <li key={pattern}>{pattern}</li>)}</ul>}
-          </div>
+            <div><dt>Reviewed incident</dt><dd>{report.summary}</dd></div>
+            {patterns.length > 0 && (
+              <div>
+                <dt>{similar ? "Shared tactics" : "Reported tactics"}</dt>
+                <dd><ul className={styles.lookupPatterns}>{patterns.map((pattern) => <li key={pattern}>{pattern}</li>)}</ul></dd>
+              </div>
+            )}
+          </dl>
         )}
         <p className={styles.lookupGuidance}>
           <ShieldAlert width={17} height={17} />
@@ -127,6 +151,7 @@ function UserMessage({ text, images, onPreview }: {
 }
 
 function Chat({ historyKey }: { historyKey: string }) {
+  const { user } = useUser();
   const [history, setHistory] = useState<(HistoryPage & { query: string }) | null>(null);
   const [thread, setThread] = useState<(ThreadPage & { id: string }) | null>(null);
   const [activeId, setActiveId] = useState<string>();
@@ -460,21 +485,15 @@ function Chat({ historyKey }: { historyKey: string }) {
                 )}
                 <ol className={styles.messages} aria-label="Messages">
                   {conversation.messages.map((message) => (
-                    <li key={message.id} data-new-reply={message.id === newReplyId || undefined}>
-                      {message.role === "assistant" && message.payment_check && (
-                        <div className={styles.lookupBeforeReply}>
-                          <LookupFinding result={message.payment_check} />
-                          <time className={styles.note} dateTime={message.created_at}>
-                            Saved lookup · {new Date(message.created_at).toLocaleString("en-PH")}
-                          </time>
-                        </div>
-                      )}
+                    <li key={message.id}>
                       {message.role === "user" ? (
                         <UserMessage text={sentImages[message.id]?.imageOnly ? "" : message.body}
                           images={sentImages[message.id]?.files} onPreview={previewScreenshot} />
                       ) : (
                         <KwagoReply
                           body={message.body.replace(/\n\n\[\[klaro-report-ready\]\]$/, "")}
+                          intro={message.payment_check ? lookupIntro(message.payment_check, user?.firstName) : undefined}
+                          finding={message.payment_check ? <LookupFinding result={message.payment_check} /> : undefined}
                           animate={message.id === newReplyId} follow={followReply}
                         />
                       )}
