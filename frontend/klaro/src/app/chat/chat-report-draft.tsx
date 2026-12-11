@@ -124,21 +124,10 @@ export default function ChatReportDraft({ threadId, replyId, images, recipientNu
           )}
           <Link className="klaro-secondary" href={`/my-reports#${receipt.reference}`}>Track in My Reports</Link>
         </div>
-      ) : draft && !draft.ready ? (
-        <div className={styles.reportQuestions}>
-          <p>Tell Kwago a little more before filing this report.</p>
-          <ul>{draft.questions.map((question) => <li key={question}>{question}</li>)}</ul>
-          <button type="button" className="klaro-secondary" onClick={() => setDraft({ ...draft, ready: true })}>
-            Fill in the missing details
-          </button>
-        </div>
-      ) : draft?.ready && (
+      ) : draft && (
         <form onSubmit={submit} onChange={() => { ids.current = null; }}>
-          {draft.questions.length > 0 && (
-            <div className={styles.reportQuestions}>
-              <strong>Details to confirm</strong>
-              <ul>{draft.questions.map((question, index) => <li key={index}>{question}</li>)}</ul>
-            </div>
+          {draft.prefilled === false && (
+            <p className={styles.note}>Kwago couldn’t prefill the report. Your chat messages are included below for reference.</p>
           )}
           <fieldset className={styles.reportFields} disabled={status === "submitting"}>
             <label>Where did it happen?
@@ -164,7 +153,7 @@ export default function ChatReportDraft({ threadId, replyId, images, recipientNu
                 <input className="klaro-field" name={name} defaultValue={draft[name]} maxLength={maxLength} />
               </label>
             ))}
-            <label>Recipient GCash number <span>(optional)</span>
+            <label>Recipient Philippine mobile number <span>(optional)</span>
               <input className="klaro-field" name="paymentNumber" type="tel" autoComplete="off" maxLength={64}
                 defaultValue={recipientNumber} />
               <span>Confirm or clear this number before sharing it with moderators. Numbers in saved chats are masked.</span>

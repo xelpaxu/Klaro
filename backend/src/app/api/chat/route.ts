@@ -2,7 +2,7 @@ import { chatEventStream } from "@/lib/chat-event-stream";
 import { readChatInput } from "@/lib/chat-input";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { ChatModelError, directPaymentLabel, directPaymentNumber, generateChatReply, hasReportDraft, maskPaymentNumbers } from "@/lib/kwago-chat";
+import { ChatModelError, directPaymentLabel, generateChatReply, hasReportDraft, maskPaymentNumbers, parseDirectPaymentCheck } from "@/lib/kwago-chat";
 import { reply, reportContext, reportRpc, type ReportStorage } from "@/lib/report-access";
 import { parseScamCheck } from "@/lib/scam-lookup";
 
@@ -38,10 +38,10 @@ export async function POST(request: Request) {
   return chatEventStream(request, async (emit, signal) => {
     try {
       emit({ type: "status", text: "Saving your message…" });
-      const number = directPaymentNumber(text);
-      const identifierCheck = parseScamCheck(text);
+      const paymentCheck = parseDirectPaymentCheck(text);
+      const identifierCheck = paymentCheck ? null : parseScamCheck(text);
       const body = identifierCheck ? `Check ${identifierCheck.label.toLowerCase()}${identifierCheck.identifier ? ` · ${identifierCheck.identifier.masked}` : ""}`
-        : number ? directPaymentLabel(number) : text ? maskPaymentNumbers(text) :
+        : paymentCheck ? directPaymentLabel(paymentCheck) : text ? maskPaymentNumbers(text) :
         `Shared ${input.images.length === 1 ? "a screenshot" : `${input.images.length} screenshots`} for review.`;
       const userSave = await reportRpc(context, "klaro_append_chat_messages", {
         chat_owner: context.owner, thread_id: threadId,

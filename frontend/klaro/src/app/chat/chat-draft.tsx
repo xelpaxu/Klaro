@@ -44,7 +44,7 @@ const platformIcons = [
 
 function LookupFinding({ result }: { result: CheckResult }) {
   const report = "report" in result ? result.report : null;
-  const subject = "maskedPaymentNumber" in result ? { label: "GCash recipient", value: result.maskedPaymentNumber }
+  const subject = "maskedPaymentNumber" in result ? { label: "Payment recipient", value: result.maskedPaymentNumber }
     : "label" in result ? result : null;
   const similar = result.status === "pattern_similarity";
   if (report || subject) {
@@ -155,6 +155,7 @@ function Chat({ historyKey }: { historyKey: string }) {
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const loadingReply = useRef<string | null>(null);
   const pendingMessage = useRef<OutgoingTurn | null>(null);
+  const previousRecipient = useRef<{ threadId: string; number: string } | null>(null);
   const threadImages = useRef(new Map<string, File[]>());
   const sidebarId = useId();
   const draft = useSyncExternalStore(subscribeToDraft, readDraft, () => "");
@@ -271,6 +272,7 @@ function Chat({ historyKey }: { historyKey: string }) {
   function openChat(id?: string) {
     if (replying) return;
     pendingMessage.current = null;
+    previousRecipient.current = null;
     setNewReplyId(null);
     setReportAnchor(undefined);
     setSendError("");
@@ -321,10 +323,13 @@ function Chat({ historyKey }: { historyKey: string }) {
           if (oldest) threadImages.current.delete(oldest);
         }
       }
+      const typedNumber = /^(?:0|\+?63)[ -]?9(?:[ -]?\d){9}$/.test(payload.text) ? payload.text : undefined;
       if (reportReady && replyId) {
-        const recipientNumber = /^(?:0|\+?63)[ -]?9(?:[ -]?\d){9}$/.test(payload.text) ? payload.text : undefined;
+        const previous = previousRecipient.current;
+        const recipientNumber = typedNumber ?? (previous?.threadId === payload.threadId ? previous.number : undefined);
         setReportAnchor({ threadId: payload.threadId, replyId, images, recipientNumber });
       }
+      previousRecipient.current = typedNumber && !reportReady ? { threadId: payload.threadId, number: typedNumber } : null;
       pendingMessage.current = null;
       loadingReply.current = payload.threadId;
       setActiveId(payload.threadId);
@@ -492,7 +497,7 @@ function Chat({ historyKey }: { historyKey: string }) {
                 </ol>
               </>
             ) : activeId ? (
-              threadError?.id !== activeId && <ChatThreadSkeleton />
+              !replying && threadError?.id !== activeId && <ChatThreadSkeleton />
             ) : !pendingTurn && (
               <div className={styles.welcome}>
                 <h1>What would you like to check?</h1>

@@ -70,19 +70,33 @@ Open [http://localhost:3001/api/health](http://localhost:3001/api/health). To ru
 
 ## 4. Load demo data and create a moderator
 
-From `backend/`, generate SQL for the synthetic lookup fixtures:
+From `backend/`, generate SQL for the fictional lookup fixtures:
 
 ```bash
 node --env-file=.env.local supabase/generate-demo-seed.mjs
 ```
 
-Apply the printed SQL in the same Supabase project. The script uses the configured payment HMAC secret.
+Run the printed SQL in the SQL Editor of the local or dedicated demo Supabase project your chat backend uses. Apply the migrations above first. The generator uses the same `PAYMENT_LOOKUP_HMAC_SECRET` as the chat backend. It prints SQL without connecting to Supabase and can be rerun with the same secret without duplicating fixtures.
+
+| Message to send to Kwago | Expected result |
+| --- | --- |
+| `check email recruiter@klaro-demo.example` | Reviewed fake-job report involving a registration fee |
+| `check @klaro_demo_buyer_8427 on Instagram` | Reviewed fake-payment-receipt report |
+| `check website https://parcel.klaro-demo.example/track` | Reviewed phishing report for the domain |
+| `check email pending@klaro-demo.example` | No reviewed match because the report is pending |
+| `check @klaro_demo_buyer_8427 on TikTok` | No reviewed match because the username is scoped to Instagram |
+| `A buyer moved the sale outside the platform and sent a fake payment receipt. What should I do?` | Similar-tactics lookup for the Instagram report, with Gemini using the result in its advice when enabled |
+
+Exact identifier results can still appear when Gemini is unavailable. The similar-tactics example depends on Gemini for the conversational reply. In a demo database with other reports, the lookup can return a different approved report with overlapping tactics.
 
 | Synthetic number | Seeded state | Expected result |
 | --- | --- | --- |
 | `09000000001` | Approved | `reviewed_report_match` |
 | `09000000002` | Pending | `no_reviewed_match` |
 | `09000000003` | Fresh | `no_reviewed_match` |
+| `09000000004` | Approved (Maya) | `reviewed_report_match` |
+
+In chat, try `check 09000000004` to see the match and the payment provider question, or `check 09000000004 on Maya` to supply the provider upfront.
 
 Create the moderator account separately:
 
@@ -119,12 +133,13 @@ curl http://localhost:3001/api/checks/payment \
 
 For the partner route, send the same JSON to `/api/v1/payment-checks` with `Authorization: Bearer <KLARO_PARTNER_API_KEY>` from the partner server.
 
-A successful check returns `reviewed_report_match` or `no_reviewed_match`. A match includes `maskedPaymentNumber` and the approved report's `sourcePlatform` and `summary`. Handle invalid input, rate limits, and unavailable checks as different outcomes. Rate limits are currently held in process memory.
+A successful check returns `reviewed_report_match` or `no_reviewed_match`. The lookup matches Philippine recipient mobile numbers across payment providers. A match includes `maskedPaymentNumber` and the approved report's `sourcePlatform` and `summary`. The source platform is where the reported incident took place. Handle invalid input, rate limits, and unavailable checks as different outcomes. Rate limits are currently held in process memory.
 
 ## Reporting and AI behavior
 
 - Chat accepts up to three PNG, JPEG, or WebP screenshots totaling 3 MB. Users confirm recipient numbers from screenshots by typing them. Chat history stores text and masked match results.
 - Reports accept one optional private screenshot. Users review the draft before submitting. New reports start in Pending review.
+- Kwago can ask which payment app or provider was used. The editable report records that answer in Payment method and provider, alongside the optional recipient number.
 - Gemini drafts chat replies, summaries, and advisory triage when enabled. A moderator checks evidence and records the decision. The public lookup only exposes approved summaries.
 - Screenshot uploads are private and content-addressed so retries can reuse a stored file. Use synthetic or redacted evidence when testing.
 

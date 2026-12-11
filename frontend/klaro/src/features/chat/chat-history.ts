@@ -46,9 +46,8 @@ export type ReportIncident = {
 export type ReportDraft = ReportIncident & {
   platform: string;
   details: string;
-  questions: string[];
   conversationExcerpt?: string;
-  ready: boolean;
+  prefilled?: boolean;
 };
 
 async function historyRequest<T>(query: URLSearchParams, options?: RequestInit): Promise<T> {

@@ -95,7 +95,10 @@ function SignedInReports() {
           <label className="block font-medium">What happened?
             <textarea className={field} name="details" required maxLength={3000} rows={4} />
           </label>
-          <label className="block font-medium">Recipient GCash number (optional)
+          <label className="block font-medium">Payment method and provider (optional)
+            <input className={field} name="paymentMethod" maxLength={100} placeholder="e.g. Maya" />
+          </label>
+          <label className="block font-medium">Recipient Philippine mobile number (optional)
             <input className={field} name="paymentNumber" type="tel" autoComplete="off" maxLength={64} />
           </label>
           <ReportIdentifiers />

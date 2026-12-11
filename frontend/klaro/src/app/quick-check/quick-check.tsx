@@ -36,7 +36,7 @@ export default function QuickCheck() {
     <div>
       <form onSubmit={submit}>
         <label htmlFor="payment-number" className="block font-semibold">
-          Recipient GCash number
+          Recipient mobile number
         </label>
         <div className="mt-2 flex flex-col gap-3 sm:flex-row">
           <input
@@ -72,7 +72,7 @@ export default function QuickCheck() {
         {result?.status === "reviewed_report_match" && (
           <div className="klaro-result klaro-result-match">
             <p className="font-semibold">Reviewed report for {result.maskedPaymentNumber}</p>
-            <p className="mt-1">Verify the payment request before proceeding.</p>
+            <p className="mt-1">The report may involve a different payment provider. Verify the payment request before proceeding.</p>
             <p className="mt-3 text-sm font-semibold">{result.report.sourcePlatform}</p>
             <p className="mt-1 text-sm">{result.report.summary}</p>
           </div>

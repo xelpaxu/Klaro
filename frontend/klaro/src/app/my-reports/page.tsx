@@ -20,7 +20,7 @@ export default function MyReportsPage() {
           ) : (
             <div className="klaro-panel">
               <h2 className="mb-2 text-xl">Sign-in is temporarily unavailable</h2>
-              <p className="klaro-muted mb-4">You can still check a GCash number as a guest.</p>
+              <p className="klaro-muted mb-4">You can still check a payment recipient’s mobile number as a guest.</p>
               <Link href="/quick-check" className="klaro-primary">Open Quick Check</Link>
             </div>
           )}

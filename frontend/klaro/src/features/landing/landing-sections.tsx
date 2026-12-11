@@ -142,7 +142,7 @@ export function LandingSections() {
                 </span>
                 <div>
                   <h3 className={styles.stepTitle}>Share what you received.</h3>
-                  <p className={styles.stepText}>Paste a message, enter a GCash number, or attach a screenshot.</p>
+                  <p className={styles.stepText}>Paste a message, enter a recipient mobile number, or attach a screenshot.</p>
                 </div>
               </li>
               <li className={styles.step}>

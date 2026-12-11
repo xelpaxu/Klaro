@@ -81,7 +81,7 @@ const receiptSamples = [
 
 const questions = [
   ["Does a match confirm who owns the number?", "A match links the payment number to a reviewed report. Verify the recipient independently before sending money."],
-  ["What if Quick Check finds no report?", "The payment request remains unverified. Quick Check searches reviewed reports for an exact GCash number match."],
+  ["What if Quick Check finds no report?", "The payment request remains unverified. Quick Check searches reviewed reports for an exact recipient mobile number match."],
   ["Can I use Klaro without an account?", "Guest Quick Check is available without an account. Sign in to submit a report or view My Reports."],
   ["How do social apps connect to Klaro?", "The MVP accepts text and screenshots you share manually. The partner checkout is a simulated integration."],
 ] as const;
@@ -214,7 +214,7 @@ export default function FeatureShowcase() {
             <p className={styles.kicker}>Quick Check</p>
             <h2 id="receipt-heading">Know before you tap send.</h2>
             <p className={styles.mutedCopy}>
-              Enter any Philippine GCash number as a guest. Klaro checks reviewed community reports in seconds—no account required.
+              Enter a Philippine mobile number used to receive payments. You can check reviewed community reports as a guest.
             </p>
             <Link className="klaro-primary" href="/quick-check">
               Try Quick Check <span aria-hidden="true">↗</span>

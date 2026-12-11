@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { chatPaymentLookup, directPaymentLabel, directPaymentNumber } from "@/lib/kwago-chat";
+import { chatPaymentLookup, directPaymentLabel, parseDirectPaymentCheck } from "@/lib/kwago-chat";
 import { reply, reportContext, reportRpc } from "@/lib/report-access";
 
 const masked = z.string().max(24).regex(/^09[^0-9]{3,12}\d{4}$/);
@@ -35,9 +35,9 @@ const listQuery = z.object({
 }).refine(({ before, beforeTime }) => Boolean(before) === Boolean(beforeTime));
 
 async function prepareMessage(owner: string, text: string) {
-  const number = directPaymentNumber(text);
-  if (!number) return { body: text, payment_check: null };
-  return { body: directPaymentLabel(number), payment_check: await chatPaymentLookup(owner, number) };
+  const check = parseDirectPaymentCheck(text);
+  if (!check) return { body: text, payment_check: null };
+  return { body: directPaymentLabel(check), payment_check: await chatPaymentLookup(owner, check.number) };
 }
 
 export async function GET(request: Request) {
