@@ -53,6 +53,7 @@ In the Supabase SQL Editor, run each full file in order. On an existing project,
 | 7 | [Backend service mode](supabase/migrations/20261210000500_service_mode.sql) |
 | 8 | [Private report context for moderators](supabase/migrations/20261211000100_private_report_context.sql) |
 | 9 | [Structured incident details](supabase/migrations/20261211000200_report_incident_fields.sql) |
+| 10 | [Reviewed scam identifiers and patterns](supabase/migrations/20261211000300_scam_lookup_signals.sql) |
 
 The current moderator and operator sign-in uses the accounts and sessions from step 6. Step 7 initializes the service to Online. The backend requires the service-mode migration to serve application requests.
 

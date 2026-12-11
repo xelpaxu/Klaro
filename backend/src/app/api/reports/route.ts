@@ -7,6 +7,7 @@ import { z } from "zod";
 import { paymentIdentifier, paymentNumberSchema } from "@/lib/payment-check";
 import { encryptReportRecipient } from "@/lib/private-report-recipient";
 import { reportIncidentSchema } from "@/lib/report-incident";
+import { detectScamPatterns, normalizeScamIdentifier, scamIdentifierDigest } from "@/lib/scam-lookup";
 
 export const maxDuration = 60;
 
@@ -16,6 +17,9 @@ const submissionSchema = reportIncidentSchema.partial().extend({
   details: z.string().trim().min(1).max(3000),
   paymentNumber: z.union([z.literal(""), paymentNumberSchema]),
   conversationExcerpt: z.string().trim().max(6000).optional().default(""),
+  scamEmail: z.string().trim().max(320).optional(),
+  scamUsername: z.string().trim().max(64).optional(),
+  scamWebsite: z.string().trim().max(320).optional(),
 });
 
 export async function GET(request: Request) {
@@ -55,13 +59,24 @@ export async function POST(request: Request) {
     return reply({ error: "invalid_evidence" }, 400);
   }
 
-  const { submission, platform, details, paymentNumber, conversationExcerpt, ...incidentInputs } = parsed.data;
+  const { submission, platform, details, paymentNumber, conversationExcerpt, scamEmail, scamUsername, scamWebsite, ...incidentInputs } = parsed.data;
   const incident = Object.fromEntries(Object.entries(incidentInputs).filter(([, value]) => Boolean(value)));
+  const patterns = detectScamPatterns([details, conversationExcerpt].join("\n"));
+  const digests: string[] = [];
+  const identifiers: string[] = [];
+  for (const [kind, value] of [["email", scamEmail], ["username", scamUsername], ["website", scamWebsite]] as const) {
+    if (!value) continue;
+    const identifier = normalizeScamIdentifier(kind, value, platform);
+    if (!identifier) return reply({ error: "invalid_scam_identifier" }, 400);
+    digests.push(scamIdentifierDigest(kind, identifier.key, secret));
+    identifiers.push(identifier.masked);
+  }
   const payment = paymentNumber ? paymentIdentifier(paymentNumber, secret) : null;
   const evidenceDigest = file ? createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex") : null;
   const fingerprintFields: unknown[] = [platform, details, payment?.digest, file?.type, evidenceDigest];
   if (conversationExcerpt) fingerprintFields.push(conversationExcerpt);
   if (Object.keys(incident).length) fingerprintFields.push({ incident });
+  if (digests.length) fingerprintFields.push({ digests });
   const fingerprint = createHmac("sha256", secret).update(JSON.stringify(fingerprintFields)).digest("hex");
   const evidencePath = file ? `${context.owner}/${submission}/${evidenceDigest}` : null;
   try {
@@ -72,13 +87,14 @@ export async function POST(request: Request) {
         if (uploaded.status !== 409 && failure?.error !== "Duplicate") return reply({ error: "unavailable" }, 503);
       }
     }
-    const result = await supabaseRequest(context, "/rest/v1/rpc/klaro_submit_report_with_incident", JSON.stringify({
+    const result = await supabaseRequest(context, "/rest/v1/rpc/klaro_submit_report_with_signals", JSON.stringify({
       report_owner: context.owner, submission, fingerprint, platform, details,
       payment_digest: payment?.digest ?? null, masked_number: payment?.maskedPaymentNumber ?? null,
       evidence_path: evidencePath, evidence_type: file?.type ?? null, evidence_size: file?.size ?? null,
       conversation_excerpt: conversationExcerpt,
       recipient_ciphertext: paymentNumber ? encryptReportRecipient(paymentNumber, secret) : null,
-      incident_fields: incident,
+      incident_fields: { ...incident, ...(patterns.length || identifiers.length ? { patterns, identifiers } : {}) },
+      signal_digests: digests, signal_patterns: patterns,
     }), "application/json");
     if (result.ok) {
       const [saved] = await result.json();

@@ -6,6 +6,7 @@ import { triageReport } from "@/lib/report-triage";
 import { isGeminiEnabled } from "@/lib/service-mode";
 import { decryptReportRecipient } from "@/lib/private-report-recipient";
 import { reportIncidentSchema } from "@/lib/report-incident";
+import { scamPatterns } from "@/lib/scam-lookup";
 
 export const maxDuration = 60;
 
@@ -39,6 +40,8 @@ export async function GET(request: Request) {
         recipient,
         recipientUnavailable: Boolean(row?.recipient_ciphertext && !recipient),
         incident: reportIncidentSchema.partial().safeParse(row?.incident_fields).data ?? {},
+        patterns: z.array(z.enum(scamPatterns)).max(scamPatterns.length).safeParse(row?.incident_fields?.patterns).data ?? [],
+        identifiers: z.array(z.string().max(340)).max(3).safeParse(row?.incident_fields?.identifiers).data ?? [],
       });
     }
 
