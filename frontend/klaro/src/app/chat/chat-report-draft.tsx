@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { prepareReportDraft, type ReportDraft } from "@/features/chat/chat-history";
 import { listReports, reportStatuses, submitReport } from "@/features/reports/submit-report";
-import LookupProgress, { type ProgressStep } from "./lookup-progress";
+import LookupProgress, { saveActivity, type ProgressStep } from "./lookup-progress";
 import styles from "./chat.module.css";
 import ReportIdentifiers from "@/features/reports/report-identifiers";
 
-export default function ChatReportDraft({ threadId, replyId, images, recipientNumber }: {
+export default function ChatReportDraft({ threadId, replyId, images, recipientNumber, activityKey }: {
   threadId: string;
   replyId: string;
   images: readonly File[];
   recipientNumber?: string;
+  activityKey: string;
 }) {
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [draft, setDraft] = useState<ReportDraft>();
@@ -42,6 +43,10 @@ export default function ChatReportDraft({ threadId, replyId, images, recipientNu
   useEffect(() => {
     panel.current?.scrollIntoView({ block: "nearest" });
   }, [status]);
+
+  useEffect(() => {
+    saveActivity(activityKey, steps, status === "editing" || status === "submitted");
+  }, [activityKey, steps, status]);
 
   useEffect(() => {
     if (!receipt || receipt.status !== "pending") return;

@@ -315,6 +315,13 @@
 .reportReceipt code { overflow-wrap: anywhere; }
 .pendingTurn { display: grid; }
 .progress, .thinking { margin-top: 0.9rem; }
+.savedActivity {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.savedActivity summary { width: fit-content; cursor: pointer; }
+.savedActivity ol { margin: 0.35rem 0; padding-inline-start: 1.5rem; }
 .progress {
   width: min(100%, 34rem);
   display: grid;

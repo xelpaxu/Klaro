@@ -31,7 +31,7 @@ import {
   type ThreadPage,
 } from "@/features/chat/chat-history";
 import styles from "./chat.module.css";
-import LookupProgress from "./lookup-progress";
+import LookupProgress, { SavedActivity, saveActivity } from "./lookup-progress";
 import ChatReportDraft from "./chat-report-draft";
 import KwagoReply from "./kwago-reply";
 
@@ -297,10 +297,17 @@ function Chat({ historyKey }: { historyKey: string }) {
     setStreamSteps([]);
     if (readDraft().trim() === payload.text) writeDraft("");
     let accepted = false;
+    const steps: LookupStep[] = [];
+    const activityKey = `${historyKey}:activity:${payload.threadId}:${payload.messageId}`;
     try {
       const { replyId, reportReady } = await streamChat(
         payload,
-        (step) => setStreamSteps((steps) => [...steps, step]),
+        (step) => {
+          if (steps.includes(step)) return;
+          steps.push(step);
+          saveActivity(activityKey, steps, false);
+          setStreamSteps([...steps]);
+        },
         () => {
           accepted = true;
           if (payload.images.length) {
@@ -312,6 +319,7 @@ function Chat({ historyKey }: { historyKey: string }) {
           }
         },
       );
+      if (replyId) saveActivity(activityKey, steps, true);
       setNewReplyId(replyId);
       const previousImages = threadImages.current.get(payload.threadId) ?? [];
       const images = recentChatImages(previousImages, payload.images);
@@ -478,6 +486,9 @@ function Chat({ historyKey }: { historyKey: string }) {
                           </time>
                         </>
                       )}
+                      {message.role === "user" && message.id !== pendingTurn?.messageId && (
+                        <SavedActivity activityKey={`${historyKey}:activity:${activeId}:${message.id}`} />
+                      )}
                       {message.id === newestMessage && quickReplies.length > 0 && (
                         <div className={styles.quickReplies} role="group" aria-label="Quick replies">
                           {quickReplies.map((action) => (
@@ -490,7 +501,11 @@ function Chat({ historyKey }: { historyKey: string }) {
                       )}
                       {reportAnchor?.threadId === activeId && reportAnchor?.replyId === message.id && (
                           <ChatReportDraft threadId={reportAnchor.threadId} replyId={reportAnchor.replyId}
-                            images={reportAnchor.images} recipientNumber={reportAnchor.recipientNumber} />
+                            images={reportAnchor.images} recipientNumber={reportAnchor.recipientNumber}
+                            activityKey={`${historyKey}:report-activity:${activeId}:${message.id}`} />
+                      )}
+                      {message.role === "assistant" && reportAnchor?.replyId !== message.id && (
+                        <SavedActivity activityKey={`${historyKey}:report-activity:${activeId}:${message.id}`} report />
                       )}
                     </li>
                   ))}

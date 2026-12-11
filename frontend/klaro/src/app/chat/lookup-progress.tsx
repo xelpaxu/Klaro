@@ -1,13 +1,14 @@
 import Image from "next/image";
+import { useSyncExternalStore } from "react";
 import { FileCheck2, FileText, MessageSquare, ScanSearch, ShieldCheck } from "@/components/icons";
 import type { LookupStep, ReportDraftStep } from "@/features/chat/chat-history";
 import styles from "./chat.module.css";
 
 const details = {
   lookup: {
-    title: "Check the recipient",
-    active: "Searching Klaro’s reviewed payment reports",
-    done: "Payment lookup finished",
+    title: "Check reviewed reports",
+    active: "Searching Klaro’s reviewed reports",
+    done: "Report lookup finished",
     icon: ScanSearch,
     source: "Klaro",
   },
@@ -53,6 +54,61 @@ const details = {
 
 export type ProgressStep = LookupStep | ReportDraftStep | "report_submit" | "report_queued" | "report_decision";
 
+type Activity = { steps: readonly ProgressStep[]; complete: boolean };
+const activityEvent = "klaro-chat-activity";
+
+function subscribeToActivity(listener: () => void) {
+  window.addEventListener(activityEvent, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(activityEvent, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readActivity(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActivity(key: string, steps: readonly ProgressStep[], complete: boolean) {
+  if (!steps.length) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({ steps, complete }));
+    window.dispatchEvent(new Event(activityEvent));
+  } catch {
+    // Live progress is still available when local storage is disabled or full.
+  }
+}
+
+export function SavedActivity({ activityKey, report = false }: { activityKey: string; report?: boolean }) {
+  const raw = useSyncExternalStore(subscribeToActivity, () => readActivity(activityKey), () => null);
+  let activity: Activity | null;
+  try {
+    activity = raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+  const steps = Array.isArray(activity?.steps)
+    ? activity.steps.filter((step): step is ProgressStep => typeof step === "string" && Object.hasOwn(details, step))
+    : [];
+  if (!steps.length) return null;
+  return (
+    <details className={styles.savedActivity}>
+      <summary>{report ? "Report activity" : "Kwago activity"}</summary>
+      <ol>
+        {steps.map((step, index) => (
+          <li key={step}>{!activity?.complete && index === steps.length - 1 ? details[step].title : details[step].done}</li>
+        ))}
+      </ol>
+      {!activity?.complete && <p>Last recorded step shown.</p>}
+    </details>
+  );
+}
+
 export default function LookupProgress({ steps, report = false, complete = false }: {
   steps: readonly ProgressStep[];
   report?: boolean;
@@ -63,10 +119,10 @@ export default function LookupProgress({ steps, report = false, complete = false
   const upcoming = report || steps.includes("save") ? steps : [...steps, "save" as const];
 
   return (
-    <section className={styles.progress} aria-label={report ? "Report activity" : "Payment check activity"}>
+    <section className={styles.progress} aria-label={report ? "Report activity" : "Kwago activity"}>
       <Image className={styles.progressBrand} src="/owl.gif" width={361} height={271} alt="" unoptimized />
       <div className={styles.progressBody}>
-        <p className={styles.progressTitle}>{report ? "Klaro report activity" : "Checking your payment request"}</p>
+        <p className={styles.progressTitle}>{report ? "Klaro report activity" : "Working on your reply"}</p>
         <p className="sr-only" role="status">{complete ? details[activeStep].done : details[activeStep].active}</p>
         <ol aria-live="off">
           {upcoming.map((step) => {
