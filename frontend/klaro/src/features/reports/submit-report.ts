@@ -35,6 +35,7 @@ export async function submitReport(data: FormData, submissionId: string) {
     const errors: Record<string, string> = {
       invalid_evidence: "Choose a PNG, JPEG, or WebP screenshot under 3 MB.",
       invalid_request: "Check the platform and incident details. Use a valid Philippine mobile number if you enter one.",
+      invalid_scam_identifier: "Check the reported email address, username, and website. For a username, use the account handle from the platform you entered.",
       unauthorized: "Your session ended. Sign in again before submitting.",
       submission_conflict: "This submission was already used. Check My Reports before filing again.",
       service_paused: servicePausedMessage,

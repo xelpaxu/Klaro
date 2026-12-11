@@ -1,5 +1,7 @@
 "use client";
 
+import ReportIdentifiers from "@/features/reports/report-identifiers";
+
 import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import Skeleton from "@/components/skeleton";
@@ -96,6 +98,7 @@ function SignedInReports() {
           <label className="block font-medium">Recipient GCash number (optional)
             <input className={field} name="paymentNumber" type="tel" autoComplete="off" maxLength={64} />
           </label>
+          <ReportIdentifiers />
           <label className="block font-medium">Private screenshot (optional)
             <input className={field} name="evidence" type="file" accept="image/png,image/jpeg,image/webp" />
             <span className="klaro-muted mt-1 block text-sm font-normal">PNG, JPEG, or WebP, up to 3 MB.</span>

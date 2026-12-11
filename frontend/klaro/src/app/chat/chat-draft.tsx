@@ -4,6 +4,7 @@ import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ScanSearch, ShieldAlert } from "@/components/icons";
+import Image from "next/image";
 import KlaroBrand from "@/components/klaro-brand";
 import ThemeToggle from "@/components/theme-toggle";
 import KwagoComposer from "@/features/chat/kwago-composer";
@@ -34,33 +35,49 @@ import LookupProgress from "./lookup-progress";
 import ChatReportDraft from "./chat-report-draft";
 import KwagoReply from "./kwago-reply";
 
-function PaymentFinding({ result }: { result: CheckResult }) {
-  if (result.status === "reviewed_report_match" || result.status === "no_reviewed_match") {
-    const report = result.status === "reviewed_report_match" ? result.report : null;
+const platformIcons = [
+  ["facebook", /\b(?:facebook|fb|messenger)\b/i], ["instagram", /\b(?:instagram|ig)\b/i],
+  ["x", /\btwitter\b|^x(?:\.com)?$/i], ["shopee", /\bshopee\b/i], ["tiktok", /\btik\s?tok\b/i],
+  ["lazada", /\blazada\b/i], ["whatsapp", /\bwhatsapp\b/i], ["telegram", /\btelegram\b/i],
+  ["youtube", /\byoutube\b/i], ["discord", /\bdiscord\b/i], ["reddit", /\breddit\b/i], ["linkedin", /\blinkedin\b/i],
+] as const;
+
+function LookupFinding({ result }: { result: CheckResult }) {
+  const report = "report" in result ? result.report : null;
+  const subject = "maskedPaymentNumber" in result ? { label: "GCash recipient", value: result.maskedPaymentNumber }
+    : "label" in result ? result : null;
+  const similar = result.status === "pattern_similarity";
+  if (report || subject) {
+    const brand = report && platformIcons.find(([, pattern]) => pattern.test(report.sourcePlatform))?.[0];
+    const patterns = result.status === "identifier_match" || result.status === "pattern_similarity" ? result.report.patterns : [];
     return (
-      <section className={styles.lookupCard} data-match={Boolean(report)} aria-label="Klaro payment lookup">
+      <section className={styles.lookupCard} data-match={Boolean(report) && !similar} aria-label="Klaro reviewed reports">
         <div className={styles.lookupResult}>
           <span className={styles.lookupIcon}><ScanSearch width={23} height={23} /></span>
           <div>
-            <p>Klaro payment check</p>
-            <h3>{report ? "Recipient matched a reviewed report" : "No reviewed report matched"}</h3>
+            <p>Klaro reviewed reports</p>
+            <h3>{similar ? "Similar tactics found" : report ? "Exact identifier match" : "No reviewed report matched"}</h3>
           </div>
         </div>
-        <dl className={styles.lookupRecipient}>
-          <dt>GCash recipient</dt>
-          <dd>{result.maskedPaymentNumber}</dd>
-        </dl>
+        {subject && <dl className={styles.lookupRecipient}><dt>{subject.label}</dt><dd>{subject.value}</dd></dl>}
         {report && (
           <div className={styles.lookupEvidence}>
-            <p><strong>What happened in the reviewed incident</strong></p>
-            <p>Reported on {report.sourcePlatform}</p>
+            <div className={styles.lookupPlatform}>
+              {brand && <span><Image src={`/platforms/${brand}.svg`} width={17} height={17} alt="" /></span>}
+              <strong>{report.sourcePlatform}</strong>
+            </div>
+            {result.status === "reviewed_report_match" && result.reportCount !== undefined && (
+              <p className={styles.lookupCount}>{result.reportCount} approved {result.reportCount === 1 ? "report" : "reports"} for this number</p>
+            )}
             <p>{report.summary}</p>
+            {patterns.length > 0 && <ul className={styles.lookupPatterns}>{patterns.map((pattern) => <li key={pattern}>{pattern}</li>)}</ul>}
           </div>
         )}
         <p className={styles.lookupGuidance}>
           <ShieldAlert width={17} height={17} />
-          <span>{report ? "This match links the recipient number to an earlier report. Pause before paying." :
-            "Klaro found no approved report for this number. The request may still be risky."}</span>
+          <span>{similar ? "The reports share tactics. The current account or sender is unverified." :
+            report ? "This identifier appeared in an earlier report. Verify the current request independently." :
+              "The current request is still unverified."}</span>
         </p>
       </section>
     );
@@ -70,7 +87,7 @@ function PaymentFinding({ result }: { result: CheckResult }) {
     rate_limited: "Too many checks. Wait a moment and try again.",
     check_unavailable: "Klaro couldn’t complete the check. Try again.",
   };
-  return <p className={styles.finding}>{messages[result.status]}</p>;
+  return result.status in messages ? <p className={styles.finding}>{messages[result.status as keyof typeof messages]}</p> : null;
 }
 
 export default function ChatWorkspace() {
@@ -433,7 +450,7 @@ function Chat({ historyKey }: { historyKey: string }) {
                     <li key={message.id} data-new-reply={message.id === newReplyId || undefined}>
                       {message.role === "assistant" && message.payment_check && (
                         <div className={styles.lookupBeforeReply}>
-                          <PaymentFinding result={message.payment_check} />
+                          <LookupFinding result={message.payment_check} />
                           <time className={styles.note} dateTime={message.created_at}>
                             Saved lookup · {new Date(message.created_at).toLocaleString("en-PH")}
                           </time>
@@ -450,7 +467,7 @@ function Chat({ historyKey }: { historyKey: string }) {
                       )}
                       {message.role === "user" && message.payment_check && (
                         <>
-                          <PaymentFinding result={message.payment_check} />
+                          <LookupFinding result={message.payment_check} />
                           <time className={styles.note} dateTime={message.created_at}>
                             Saved lookup · {new Date(message.created_at).toLocaleString("en-PH")}
                           </time>

@@ -1,9 +1,14 @@
 import { servicePausedMessage } from "@/lib/service-messages";
 
 export type CheckResult =
-  | { status: "reviewed_report_match"; maskedPaymentNumber: string; report: { sourcePlatform: string; summary: string } }
+  | { status: "reviewed_report_match"; maskedPaymentNumber: string; reportCount?: number; report: { sourcePlatform: string; summary: string } }
   | { status: "no_reviewed_match"; maskedPaymentNumber: string }
+  | { status: "identifier_match"; label: string; value: string; report: ReviewedScam }
+  | { status: "identifier_no_match"; label: string; value: string }
+  | { status: "pattern_similarity"; report: ReviewedScam }
   | { status: "invalid_request" | "rate_limited" | "check_unavailable" };
+
+type ReviewedScam = { sourcePlatform: string; summary: string; patterns: string[] };
 
 export type Message = {
   id: string;

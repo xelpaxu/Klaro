@@ -8,6 +8,7 @@ const checkSnapshot = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("reviewed_report_match"),
     maskedPaymentNumber: masked,
+    reportCount: z.number().int().positive().optional(),
     report: z.object({ sourcePlatform: z.string().max(80), summary: z.string().max(500) }),
   }),
   z.object({ status: z.literal("no_reviewed_match"), maskedPaymentNumber: masked }),

@@ -54,6 +54,7 @@ In the Supabase SQL Editor, run each full file in order. On an existing project,
 | 8 | [Private report context for moderators](supabase/migrations/20261211000100_private_report_context.sql) |
 | 9 | [Structured incident details](supabase/migrations/20261211000200_report_incident_fields.sql) |
 | 10 | [Reviewed scam identifiers and patterns](supabase/migrations/20261211000300_scam_lookup_signals.sql) |
+| 11 | [Approved GCash match counts](supabase/migrations/20261211000400_payment_match_count.sql) |
 
 The current moderator and operator sign-in uses the accounts and sessions from step 6. Step 7 initializes the service to Online. The backend requires the service-mode migration to serve application requests.
 

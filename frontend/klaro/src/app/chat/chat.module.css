@@ -277,6 +277,12 @@
   white-space: nowrap;
 }
 .lookupEvidence, .lookupGuidance { grid-column: 1 / -1; margin: 0; }
+.lookupPlatform { display: flex; align-items: center; gap: .5rem; margin-block-end: .4rem; }
+.lookupPlatform span { display: grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: .35rem; background: #fff; }
+.lookupCount { color: var(--muted); font-size: .85rem; }
+.lookupPatterns { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: .55rem 0 0; list-style: none; }
+.lookupPatterns li { padding: .15rem .55rem; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; }
+.lookupRecipient dd, .lookupEvidence { overflow-wrap: anywhere; }
 .lookupEvidence p + p { margin-top: 0.25rem; }
 .lookupEvidence p:first-child, .lookupGuidance { font-size: 0.87rem; color: var(--muted); }
 .lookupGuidance {

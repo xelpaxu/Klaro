@@ -191,9 +191,12 @@ export default function ModerationQueue() {
       {active && page ? (
         <>
           <nav className={styles.casePager} aria-label="Case navigation">
-            <button type="button" onClick={returnToQueue}>← {statuses[status]}</button>
+            <button type="button" onClick={returnToQueue}>← Back to queue</button>
             <div>
               <button type="button" disabled={index < 1} onClick={() => selectReport(page.reports[index - 1].id)}>Previous</button>
+              <span className={styles.position} aria-label={`Report ${index + 1} of ${page.reports.length} loaded`}>
+                {index + 1} / {page.reports.length}
+              </span>
               <button type="button" disabled={index >= page.reports.length - 1}
                 onClick={() => selectReport(page.reports[index + 1].id)}>Next</button>
             </div>
@@ -208,6 +211,7 @@ export default function ModerationQueue() {
       ) : (
         <div className={styles.queueLayout}>
           <nav className={styles.queueNav} aria-label="Report status">
+            <p>Report queues</p>
             {statusOrder.map((value) => (
               <button type="button" key={value} aria-current={status === value ? "true" : undefined}
                 disabled={paging} onClick={() => changeStatus(value)}>{statuses[value]}</button>
@@ -215,7 +219,12 @@ export default function ModerationQueue() {
           </nav>
           <div className={styles.queueContent}>
           <header className={styles.heading}>
-            <h1 id="queue-title" tabIndex={-1}>Report queue</h1>
+            <div>
+              <h1 id="queue-title" tabIndex={-1}>{statuses[status]}</h1>
+              {page && <p className={styles.queueCount}>
+                {page.reports.length} {page.reports.length === 1 ? "report" : "reports"}{page.next ? " loaded" : ""}
+              </p>}
+            </div>
             <button className="klaro-secondary" type="button" disabled={paging || loading} onClick={refreshQueue}>
               {loading && page ? "Refreshing…" : "Refresh"}
             </button>
@@ -223,10 +232,11 @@ export default function ModerationQueue() {
           {!page && loading && <CaseListSkeleton />}
           {page && (page.reports.length ? (
             <>
+              <div className={styles.ledgerShell}>
               <table className={styles.ledger}>
                 <caption className="sr-only">{statuses[status]} reports</caption>
                 <thead>
-                  <tr><th scope="col">Report</th><th scope="col">Submitted</th>
+                  <tr><th scope="col">Platform / reference</th><th scope="col">Submitted</th>
                     <th scope="col" className={styles.evidenceColumn}>Evidence</th><th scope="col"><span className="sr-only">Action</span></th></tr>
                 </thead>
                 <tbody>
@@ -247,6 +257,7 @@ export default function ModerationQueue() {
                   ))}
                 </tbody>
               </table>
+              </div>
               {page.next && (
                 <button className={`klaro-secondary ${styles.loadMore}`} type="button" onClick={loadMore} disabled={paging || loading}>
                   {paging ? "Loading…" : "Load more reports"}
@@ -267,6 +278,8 @@ type CaseContext = {
   recipient: string | null;
   recipientUnavailable: boolean;
   incident: ReportIncident;
+  patterns?: string[];
+  identifiers?: string[];
 };
 
 function CaseMaterial({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
@@ -335,6 +348,7 @@ function PrivateCaseContext({ report, children }: { report: Report; children: Re
             <div key={label}><dt>{label}</dt><dd>{value || (context ? "Not provided" : "—")}</dd></div>
           ))}
         </dl>
+        {!!context?.patterns?.length && <p className={styles.meta}>Detected tactics for review · {context.patterns.join(", ")}</p>}
       </section>
       {failed && (
         <p role="status">Private case details couldn’t load.{" "}
@@ -346,6 +360,9 @@ function PrivateCaseContext({ report, children }: { report: Report; children: Re
       )}
       <div className={styles.caseMaterials}>
         <CaseMaterial title="Submitted report" hint="Full account and recipient">
+          {!!context?.identifiers?.length && (
+            <section><h4>Reported identifiers</h4><ul>{context.identifiers.map((value) => <li key={value}>{value}</li>)}</ul></section>
+          )}
           {incident?.conversationSummary && (
             <section><h4>Conversation summary</h4><p className={styles.reportText}>{incident.conversationSummary}</p></section>
           )}

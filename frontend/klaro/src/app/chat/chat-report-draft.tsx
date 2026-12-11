@@ -6,6 +6,7 @@ import { prepareReportDraft, type ReportDraft } from "@/features/chat/chat-histo
 import { listReports, reportStatuses, submitReport } from "@/features/reports/submit-report";
 import LookupProgress, { type ProgressStep } from "./lookup-progress";
 import styles from "./chat.module.css";
+import ReportIdentifiers from "@/features/reports/report-identifiers";
 
 export default function ChatReportDraft({ threadId, replyId, images, recipientNumber }: {
   threadId: string;
@@ -168,6 +169,7 @@ export default function ChatReportDraft({ threadId, replyId, images, recipientNu
                 defaultValue={recipientNumber} />
               <span>Confirm or clear this number before sharing it with moderators. Numbers in saved chats are masked.</span>
             </label>
+            <ReportIdentifiers />
             <label>Your messages for the moderator <span>(optional)</span>
               <textarea className="klaro-field" name="conversationExcerpt" defaultValue={draft.conversationExcerpt}
                 rows={5} maxLength={6000} />

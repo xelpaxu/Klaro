@@ -16,6 +16,7 @@ export function paymentIdentifier(number: string, secret: string) {
 const matches = z.array(z.object({
   source_platform: z.string(),
   summary: z.string(),
+  report_count: z.number().int().positive().optional(),
 })).max(1);
 
 export async function checkPaymentNumber(paymentNumber: string) {
@@ -30,13 +31,17 @@ export async function checkPaymentNumber(paymentNumber: string) {
   const { digest, maskedPaymentNumber } = paymentIdentifier(parsed.data, secret);
 
   try {
-    const response = await fetch(new URL("/rest/v1/rpc/klaro_check_payment", url), {
+    const options: RequestInit = {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify({ payment_digest: digest }),
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
-    });
+    };
+    let response = await fetch(new URL("/rest/v1/rpc/klaro_check_payment_with_count", url), options);
+    if (response.status === 404 && (await response.json().catch(() => null))?.code === "PGRST202") {
+      response = await fetch(new URL("/rest/v1/rpc/klaro_check_payment", url), options);
+    }
     if (!response.ok) return { status: "check_unavailable" } as const;
 
     const [report] = matches.parse(await response.json());
@@ -44,6 +49,7 @@ export async function checkPaymentNumber(paymentNumber: string) {
     return {
       status: "reviewed_report_match",
       maskedPaymentNumber,
+      reportCount: report.report_count,
       report: { sourcePlatform: report.source_platform, summary: report.summary },
     } as const;
   } catch {
