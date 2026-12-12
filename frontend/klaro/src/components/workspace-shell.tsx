@@ -11,8 +11,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         <KlaroBrand />
         <nav aria-label="Klaro tools">
           <Link href="/chat">Kwago Chat</Link>
-          <Link href="/quick-check">Quick Check</Link>
-          <Link href="/my-reports">My Reports</Link>
+          <Link href="/my-reports" aria-current="page">My Reports</Link>
         </nav>
         <ThemeToggle />
       </header>

@@ -2,7 +2,7 @@
 
 import ReportIdentifiers from "@/features/reports/report-identifiers";
 
-import { UserButton, useAuth } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import Skeleton from "@/components/skeleton";
 import { listReports, reportStatuses, submitReport, type ReportEntry } from "@/features/reports/submit-report";
@@ -14,7 +14,7 @@ const button = "klaro-primary";
 export default function Reports() {
   const { isLoaded, userId } = useAuth();
   if (!isLoaded) return <div className="klaro-panel"><ReportsSkeleton /></div>;
-  if (!userId) return <Link className={button} href="/sign-in">Sign in to file or view reports</Link>;
+  if (!userId) return <Link className={button} href="/sign-in?next=my-reports">Sign in to file or view reports</Link>;
   return <SignedInReports key={userId} />;
 }
 
@@ -84,10 +84,9 @@ function SignedInReports() {
   }
 
   return (
-    <>
-      <div className="mb-5"><UserButton /></div>
-      <form onSubmit={submit} onChange={() => { submission.current = null; }} className="klaro-panel">
-        <h2 className="text-xl font-bold">File a report</h2>
+    <div className="reports-grid">
+      <form onSubmit={submit} onChange={() => { submission.current = null; }} className="klaro-panel" aria-labelledby="file-report">
+        <h2 id="file-report" className="text-xl font-bold">File a report</h2>
         <fieldset disabled={saving} className="mt-4 space-y-4">
           <label className="block font-medium">Where did it happen?
             <input className={field} name="platform" required maxLength={80} placeholder="e.g. Facebook Marketplace" />
@@ -114,9 +113,9 @@ function SignedInReports() {
         </fieldset>
         <p role="status" className="klaro-muted mt-3 break-words text-sm">{message}</p>
       </form>
-      <section className="klaro-panel mt-6" aria-label="Submitted reports">
+      <section className="klaro-panel" aria-labelledby="submitted-reports">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-bold">Submitted reports</h2>
+          <h2 id="submitted-reports" className="text-xl font-bold">Submitted reports</h2>
           <button className="klaro-secondary" type="button" onClick={() => refresh((value) => value + 1)}>Refresh status</button>
         </div>
         {listError && <p role="status">{listError} <button className="underline" onClick={() => refresh((value) => value + 1)}>Try again</button></p>}
@@ -137,7 +136,7 @@ function SignedInReports() {
           {loadingMore ? "Loading…" : "Load more reports"}
         </button>}
       </section>
-    </>
+    </div>
   );
 }
 

@@ -298,9 +298,9 @@ export function LandingSections() {
                   <span className={styles.paymentLabel}>GCash payment</span>
                   <span className={styles.paymentNumber}>09•• ••• 1234</span>
                 </div>
-                <Link href="/quick-check" className={styles.checkButton}>
+                <Link href="/marketplace-demo" className={styles.checkButton}>
                   <ShieldCheck width={18} height={18} />
-                  Check with Klaro
+                  Open demo checkout
                 </Link>
               </div>
 

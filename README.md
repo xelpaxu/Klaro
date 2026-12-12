@@ -17,8 +17,7 @@ A reviewed match links the submitted number to an earlier incident. A no-match r
 | Feature | What it does |
 | --- | --- |
 | Kwago Chat | Explains suspicious text and screenshots using Gemini. Checks a GCash number when the user identifies the recipient and gives next steps based on the conversation and any reviewed match. |
-| Quick Check | Looks up an exact GCash recipient in approved reports. A match displays the masked number, source platform, and approved incident summary. |
-| Report drafting and tracking | Prepares an editable draft from a chat or accepts a manual report. Users can attach a private screenshot and follow the decision in My Reports. |
+| Report drafting and tracking | Kwago can prepare an editable draft from chat. On My Reports, users can file a report with a private screenshot and track their submissions on the same page. |
 | Human moderation | Reviewers inspect evidence, read advisory AI triage when available, and approve, reject, pause, or request more information. |
 | Backend service controls | Operators can choose Online, AI off, or Paused at `/admin`. AI off keeps exact checks and manual reporting available. |
 | Partner API and marketplace demo | The partner API can perform the same lookup with a server-side credential. The separate marketplace currently presents a sample listing and mock checkout. Connecting that checkout to the API is a follow-up. |

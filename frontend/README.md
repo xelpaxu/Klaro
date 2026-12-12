@@ -4,7 +4,7 @@ The frontends are separate Next.js projects with separate npm lockfiles. See the
 
 | App | Local URL | What it contains |
 | --- | --- | --- |
-| [Klaro web app](klaro/README.md) | `http://localhost:3000` | Landing page, Clerk sign-in, Kwago Chat, Quick Check, reporting, and moderation |
+| [Klaro web app](klaro/README.md) | `http://localhost:3000` | Landing page, Clerk sign-in, Kwago Chat, My Reports, and moderation |
 | [Marketplace simulation](marketplace/README.md) | `http://localhost:3002` | Sample listing and mock checkout for a proposed partner integration |
 
 ## Run locally

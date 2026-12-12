@@ -7,7 +7,7 @@ import ThemeToggle from "@/components/theme-toggle";
 import mascot from "../../../../public/mascot2.png";
 import styles from "./sign-in.module.css";
 
-export default function SignInPage() {
+export default function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const configured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
   const loading = <p role="status">Loading sign-in…</p>;
 
@@ -39,35 +39,7 @@ export default function SignInPage() {
                 }}>
                   <ClerkLoading>{loading}</ClerkLoading>
                   <ClerkLoaded>
-                    <SignIn
-                      routing="path"
-                      path="/sign-in"
-                      forceRedirectUrl="/chat"
-                      signUpForceRedirectUrl="/chat"
-                      appearance={{
-                        elements: {
-                          rootBox: styles.clerkRoot,
-                          cardBox: styles.clerkBox,
-                          card: styles.clerkCard,
-                          footer: styles.clerkFooter,
-                          headerTitle: styles.cardTitle,
-                          headerSubtitle: styles.cardSubtitle,
-                          socialButtons: styles.socialRow,
-                          socialButtonsBlockButton: styles.socialButton,
-                        },
-                        variables: {
-                          colorBackground: "var(--panel)",
-                          colorForeground: "var(--ink)",
-                          colorMutedForeground: "var(--muted)",
-                          colorInput: "var(--panel)",
-                          colorInputForeground: "var(--ink)",
-                          colorPrimary: "var(--button)",
-                          colorPrimaryForeground: "var(--button-text)",
-                          fontFamily: "var(--font-hanken), sans-serif",
-                          borderRadius: "0.4rem",
-                        },
-                      }}
-                    />
+                    <ReportAwareSignIn searchParams={searchParams} />
                   </ClerkLoaded>
                   <ClerkFailed>
                     <form className={styles.authError} action="/sign-in" method="get">
@@ -86,5 +58,40 @@ export default function SignInPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+async function ReportAwareSignIn({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const destination = (await searchParams).next === "my-reports" ? "/my-reports" : "/chat";
+  return (
+    <SignIn
+      routing="path"
+      path="/sign-in"
+      forceRedirectUrl={destination}
+      signUpForceRedirectUrl={destination}
+      appearance={{
+        elements: {
+          rootBox: styles.clerkRoot,
+          cardBox: styles.clerkBox,
+          card: styles.clerkCard,
+          footer: styles.clerkFooter,
+          headerTitle: styles.cardTitle,
+          headerSubtitle: styles.cardSubtitle,
+          socialButtons: styles.socialRow,
+          socialButtonsBlockButton: styles.socialButton,
+        },
+        variables: {
+          colorBackground: "var(--panel)",
+          colorForeground: "var(--ink)",
+          colorMutedForeground: "var(--muted)",
+          colorInput: "var(--panel)",
+          colorInputForeground: "var(--ink)",
+          colorPrimary: "var(--button)",
+          colorPrimaryForeground: "var(--button-text)",
+          fontFamily: "var(--font-hanken), sans-serif",
+          borderRadius: "0.4rem",
+        },
+      }}
+    />
   );
 }

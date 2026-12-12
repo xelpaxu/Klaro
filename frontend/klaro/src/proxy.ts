@@ -1,8 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
-const isTool = createRouteMatcher(["/chat", "/quick-check", "/my-reports", "/marketplace-demo"]);
-const isApi = createRouteMatcher(["/api/reports", "/api/checks/payment", "/api/chat", "/api/chat/history", "/api/chat/report-draft"]);
+const isTool = createRouteMatcher(["/chat", "/my-reports", "/marketplace-demo"]);
+const isApi = createRouteMatcher(["/api/reports", "/api/chat", "/api/chat/history", "/api/chat/report-draft"]);
 const webOrigin = process.env.KLARO_WEB_ORIGIN ?? "http://localhost:3000";
 const clerkProxyUrl = (process.env.NEXT_PUBLIC_CLERK_PROXY_URL ?? process.env.CLERK_PROXY_URL)?.replace(/\/$/, "");
 const usesExplicitAppProxy = clerkProxyUrl === "/__clerk" || clerkProxyUrl === `${webOrigin}/__clerk`;
@@ -22,10 +22,13 @@ const clerk = clerkMiddleware(
     }
 
     const path = request.nextUrl.pathname;
-    if (isTool(request) && !userId) return redirectTo(request, "/sign-in");
+    if (isTool(request) && !userId) {
+      return redirectTo(request, path === "/my-reports" ? "/sign-in?next=my-reports" : "/sign-in");
+    }
 
     if (userId && (path === "/sign-in" || path === "/sign-in/")) {
-      return redirectTo(request, "/chat");
+      const destination = request.nextUrl.searchParams.get("next") === "my-reports" ? "/my-reports" : "/chat";
+      return redirectTo(request, destination);
     }
   },
   {
@@ -40,14 +43,16 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
       return NextResponse.json({ status: "sign_in_unavailable" }, { status: 503 });
     }
 
-    return isTool(request) ? redirectTo(request, "/sign-in") : NextResponse.next();
+    return isTool(request) && request.nextUrl.pathname !== "/my-reports"
+      ? redirectTo(request, "/sign-in")
+      : NextResponse.next();
   }
   return clerk(request, event);
 }
 
 export const config = {
   matcher: [
-    "/", "/chat", "/quick-check", "/my-reports", "/sign-in/:path*", "/__clerk/:path*",
-    "/marketplace-demo", "/api/checks/payment", "/api/reports", "/api/chat", "/api/chat/history", "/api/chat/report-draft",
+    "/", "/chat", "/my-reports", "/sign-in/:path*", "/__clerk/:path*",
+    "/marketplace-demo", "/api/reports", "/api/chat", "/api/chat/history", "/api/chat/report-draft",
   ],
 };

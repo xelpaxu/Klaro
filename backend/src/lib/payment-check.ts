@@ -79,22 +79,16 @@ const statusCodes = {
   reviewed_report_match: 200,
 } as const;
 
-export async function handlePaymentCheck(request: Request, access: "guest" | "partner") {
+export async function handlePartnerPaymentCheck(request: Request) {
   const headers = { "Cache-Control": "no-store" };
-  if (access === "partner") {
-    const key = process.env.KLARO_PARTNER_API_KEY;
-    const supplied = request.headers.get("authorization") ?? "";
-    const hash = (value: string) => createHash("sha256").update(value).digest();
-    if (!key || !timingSafeEqual(hash(supplied), hash(`Bearer ${key}`))) {
-      return Response.json({ status: "unauthorized" }, { status: 401, headers });
-    }
+  const key = process.env.KLARO_PARTNER_API_KEY;
+  const supplied = request.headers.get("authorization") ?? "";
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  if (!key || !timingSafeEqual(hash(supplied), hash(`Bearer ${key}`))) {
+    return Response.json({ status: "unauthorized" }, { status: 401, headers });
   }
 
-  const ip = access === "guest" && process.env.VERCEL === "1"
-    ? request.headers.get("x-vercel-forwarded-for")
-    : null;
-  const client = `${access}:${ip ?? "shared"}`;
-  if (!allowPaymentCheck(client, access === "guest" ? 30 : 120)) {
+  if (!allowPaymentCheck("partner:shared", 120)) {
     return Response.json({ status: "rate_limited" }, {
       status: 429,
       headers: { ...headers, "Retry-After": String(60 - Math.floor(Date.now() / 1000) % 60) },

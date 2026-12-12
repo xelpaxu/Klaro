@@ -34,8 +34,7 @@ Open [http://localhost:3000](http://localhost:3000). Start the backend on port `
 | `/` | Landing page and chat composer |
 | `/sign-in` | Clerk email-code or configured social sign-in |
 | `/chat` | Kwago conversations, screenshot previews, checked payment results, and in-chat report drafts |
-| `/quick-check` | Check a GCash number directly |
-| `/my-reports` | File a report manually and track submissions |
+| `/my-reports` | File a report and track previous submissions on the same page |
 | `/moderation/sign-in` | Separate sign-in for moderator accounts provisioned in Supabase |
 | `/moderation` | Review queues, case evidence, and recorded decisions |
 | `/marketplace-demo` | Redirect to the configured marketplace checkout |

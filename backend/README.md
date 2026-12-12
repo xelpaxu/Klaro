@@ -113,8 +113,7 @@ Set an account's `enabled` field to `false` to revoke access. To rotate a passwo
 | Route | Access | Purpose |
 | --- | --- | --- |
 | `GET /api/health` | Public | Deployment smoke test |
-| `POST /api/checks/payment` | Public, rate-limited | Exact lookup against approved reports |
-| `POST /api/v1/payment-checks` | Partner bearer key | Same lookup for partner servers |
+| `POST /api/v1/payment-checks` | Partner bearer key | Exact lookup against approved reports |
 | `POST /api/chat` | Clerk session | Save a user turn, analyze text or screenshots, and stream progress |
 | `POST /api/chat/report-draft` | Clerk session | Build an editable report draft from an owned chat |
 | `GET, POST /api/chat/history` | Clerk session | List and manage the signed-in user's chat history |
@@ -126,12 +125,11 @@ Set an account's `enabled` field to `false` to revoke access. To rotate a passwo
 ### Payment lookup API
 
 ```bash
-curl http://localhost:3001/api/checks/payment \
+curl http://localhost:3001/api/v1/payment-checks \
   -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <KLARO_PARTNER_API_KEY>' \
   -d '{"paymentNumber":"09000000001"}'
 ```
-
-For the partner route, send the same JSON to `/api/v1/payment-checks` with `Authorization: Bearer <KLARO_PARTNER_API_KEY>` from the partner server.
 
 A successful check returns `reviewed_report_match` or `no_reviewed_match`. The lookup matches Philippine recipient mobile numbers across payment providers. A match includes `maskedPaymentNumber` and the approved report's `sourcePlatform` and `summary`. The source platform is where the reported incident took place. Handle invalid input, rate limits, and unavailable checks as different outcomes. Rate limits are currently held in process memory.
 

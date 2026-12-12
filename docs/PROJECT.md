@@ -13,10 +13,10 @@ Klaro helps people assess suspicious buyers, sellers, messages, and payment requ
 The hackathon MVP has **three builds** in one Git repository:
 
 1. **Klaro backend and API** for payment checks, chat, reports, moderation, and the partner API.
-2. **Klaro web app** for Quick Check, Kwago Chat, in-chat reporting, My Reports, and moderation.
+2. **Klaro web app** for Kwago Chat, in-chat reporting, My Reports, and moderation.
 3. **Simulated partner marketplace** with one listing and one mock GCash checkout calling the real Klaro API.
 
-**Start with project setup and the first API story.** Verify the three app folders, get the backend health route working, then agree on the payment-check API contract and wire both endpoints to one Supabase lookup. Build later phases after their dependencies work.
+**Start with project setup and the first API story.** Verify the three app folders, get the backend health route working, and use a shared Supabase lookup for the partner API and Kwago Chat.
 
 ## 2. Problem and audience
 
@@ -35,9 +35,9 @@ For the MVP, implement exact matching for **Philippine GCash recipient numbers**
 
 ## 3. Product flows
 
-### Quick Check and Kwago Chat
+### Kwago Chat
 
-1. A visitor can run a guest number check from the landing page or open chat for text or screenshot assessment.
+1. A visitor can sign in and open chat for text or screenshot assessment.
 2. If the user explicitly asks to check a clear recipient number, run the backend lookup before responding. If several numbers appear or the recipient is unclear, ask the user which number would receive the payment. Never invent a recipient number.
 3. Render the masked number, source platform, and approved summary for a match. Show any warning signs from the conversation separately from database findings.
 4. If there is no reviewed match, state that the payment request remains unverified. If context is too limited to assess the interaction, say so and ask for the detail that would help most.
@@ -56,7 +56,7 @@ Use neutral presentation for a no-match result. A match is evidence about a paym
 
 - A user can say “I-report mo ito.” Kwago prepares an editable draft with the incident summary, platform, payment number if available, and supporting attachments.
 - The user reviews and confirms the draft. Require sign-in for submission. A successful save creates a **Pending review** report and returns a reference number. Retrying the same submission should preserve a single report.
-- **My Reports** shows the signed-in user their own submissions and review status.
+- **My Reports** lets signed-in users file a report and track the review status of their own submissions on one page.
 - A moderator inspects the private evidence and checks whether it links the claimed recipient number to the incident. Moderators can approve, reject, request more information, or pause a disputed warning. Record the decision and reason.
 - Only approved and active reports are eligible for public or partner lookups. Keep pending reports and raw screenshots private. Flag duplicate material for review so repeated copies do not appear to be independent evidence.
 
@@ -71,10 +71,10 @@ Use neutral presentation for a no-match result. A match is evidence about a paym
 
 | Screen or state | MVP requirements |
 | --- | --- |
-| Landing and Quick Check | Explain the product and put the payment check first. Include a clear path to Kwago Chat and a synthetic sample if time allows. |
-| Sign-in | Clerk sign-in with Google and Facebook. Let guests run Quick Check. |
+| Landing | Explain the product and provide a path to Kwago Chat and the marketplace demo. |
+| Sign-in | Clerk sign-in with Google and Facebook. |
 | Kwago Chat | Text input, screenshots, recipient confirmation, findings, and an editable report draft. |
-| My Reports | Reference numbers and statuses for the current user’s reports. |
+| My Reports | Manual report form, reference numbers, and statuses for the current user’s reports. |
 | Moderator Dashboard | Pending queue, private evidence viewer, review actions, and a reason field. |
 | Partner listing and checkout | One listing and one payment screen, with a Klaro result shown at the point of payment. |
 
@@ -97,7 +97,7 @@ Brand assets are in the team’s files. Use the logo as supplied. The promotiona
 klaro/
 ├── backend/                 # Klaro API · port 3001
 └── frontend/
-    ├── klaro/               # Landing, Quick Check, chat, reports · port 3000
+    ├── klaro/               # Landing, chat, reports · port 3000
     └── marketplace/         # Simulated listing and checkout · port 3002
 ~~~
 
@@ -129,14 +129,13 @@ flowchart TD
 | `report_evidence` | Private storage references and attachment metadata |
 | `moderation_decisions` | Moderator, decision, reason, and timestamp |
 
-Keep guest and partner responses limited to the public match fields. Use HMAC-SHA-256 with a server-only secret for the indexed exact lookup and keep raw numbers out of lookup records, responses, and logs. Store screenshots privately with access checks and use synthetic evidence for the hackathon demo. Configure guest and partner rate limits in the API.
+Keep chat and partner lookup responses limited to the public match fields. Use HMAC-SHA-256 with a server-only secret for the indexed exact lookup and keep raw numbers out of lookup records, responses, and logs. Store screenshots privately with access checks and use synthetic evidence for the hackathon demo. Rate-limit lookups in the API.
 
 ## 6. API and tool contracts
 
 | Method and route | Purpose | Access |
 | --- | --- | --- |
 | `GET /api/health` | Check that the backend is running | Public |
-| `POST /api/checks/payment` | Quick Check in the Klaro web app | Guest allowed |
 | `POST /api/v1/payment-checks` | Exact lookup for the simulated marketplace | Partner bearer key |
 | `POST /api/reports` | Save a user-confirmed pending report and return a reference | Signed-in user |
 | `PATCH /api/moderation/reports/[id]` | Apply an authorized review decision | Moderator |
@@ -144,7 +143,7 @@ Keep guest and partner responses limited to the public match fields. Use HMAC-SH
 
 ### Shared payment-check contract
 
-Both payment-check routes accept JSON with one string field, `paymentNumber`. Accept valid Philippine mobile formats such as `09…`, `+639…`, and `639…`, allowing common spaces and hyphens. Validate and normalize the number before computing its digest. Use one server-side `checkPaymentNumber()` function from both endpoints and the chatbot. If multiple approved reports match, return the most recently approved report with a stable tie-breaker.
+The partner payment-check route accepts JSON with one string field, `paymentNumber`. Accept valid Philippine mobile formats such as `09…`, `+639…`, and `639…`, allowing common spaces and hyphens. Validate and normalize the number before computing its digest. Use the same server-side `checkPaymentNumber()` function for the partner route and Kwago Chat. If multiple approved reports match, return the most recently approved report with a stable tie-breaker.
 
 | HTTP | `status` | Other fields |
 | --- | --- | --- |
@@ -172,8 +171,8 @@ Use these headings as Taiga story subjects and the milestone underneath each as 
 
 | Story | Main tasks and checkpoint |
 | --- | --- |
-| **Set Up the Klaro Backend and Payment Check API** | Inspect the repo, confirm the three app roots and ports, add the health route, agree on API responses, migrate Supabase, seed fixtures, and implement both payment-check endpoints. Both must return the same approved match. |
-| **Build the Landing Page and Quick Check** | Build the responsive landing page, number input, result states, and link to chat. Begin against mock responses once the API contract is agreed. |
+| **Set Up the Klaro Backend and Payment Check API** | Add the health route, migrate Supabase, seed fixtures, and implement the partner payment-check endpoint. |
+| **Build the Landing Page** | Build the responsive landing page with links to chat and the marketplace demo. |
 | **Add Sign-In, Report Submission, and My Reports** | Configure Clerk and private evidence storage, create the submit endpoint, prevent duplicate retries, and show the user’s own status list. |
 | **Build the Moderator Dashboard** | Implement the pending queue, private evidence view, role checks, and review actions. Verify that approval makes a report searchable and pausing removes it. |
 | **Build Kwago Chat and Payment Lookup** | Connect Gemini and the payment tool. Handle ambiguous recipients, distinct finding types, insufficient context, and lookup failure. |
@@ -184,7 +183,7 @@ Use these headings as Taiga story subjects and the milestone underneath each as 
 ## 8. MVP acceptance and demo
 
 - [ ] All three apps start on the documented local ports. The backend returns HTTP 200 from `/api/health`.
-- [ ] Both payment-check routes match the same approved synthetic report. Local and international forms of the same number give the same result.
+- [ ] Kwago Chat and the partner API match the same approved synthetic report. Local and international forms of the same number give the same result.
 - [ ] Fresh numbers and numbers linked only to pending, rejected, or paused reports produce no reviewed match.
 - [ ] Missing or invalid partner keys are rejected. Backend failure displays **Check unavailable**.
 - [ ] A user can submit a confirmed draft once, see the reference, and track the review status in My Reports.
@@ -198,4 +197,4 @@ Use these headings as Taiga story subjects and the milestone underneath each as 
 
 ## 9. Copy-ready instruction for a coding agent
 
-> Read this document and any repository instructions. Inspect the working tree, app directories, package manifests, and lockfiles before editing. Report what already exists and use the repository’s current framework conventions and package manager. Work on the requested Taiga story and preserve existing work. For the first story, complete the backend setup and health route, then implement the shared Supabase lookup and both payment-check endpoints with synthetic seed data. Verify the available lint, type checks, and relevant routes. Record the exact commands and results, and identify checks that need unconfigured services or credentials. Keep actual secrets out of files and logs. Deploy only if the user asks for deployment.
+> Read this document and any repository instructions. Inspect the working tree, app directories, package manifests, and lockfiles before editing. Report what already exists and use the repository’s current framework conventions and package manager. Work on the requested Taiga story and preserve existing work. For the first story, complete the backend setup and health route, then implement the shared Supabase lookup and partner payment-check route with synthetic seed data. Verify the available lint, type checks, and relevant routes. Record the exact commands and results, and identify checks that need unconfigured services or credentials. Keep actual secrets out of files and logs. Deploy only if the user asks for deployment.

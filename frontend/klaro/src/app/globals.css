@@ -195,10 +195,10 @@ body {
 .workspace-header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 650; }
 .workspace-header a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .workspace-main { padding-block: clamp(2.5rem, 7vw, 6rem); }
-.workspace-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: clamp(1.4rem, 5vw, 4rem); }
-.workspace-grid h1 { font-size: clamp(2rem, 5vw, 3.7rem); letter-spacing: -.065em; line-height: 1.05; }
-.workspace-grid > div:first-child > p { margin-top: .85rem; color: var(--muted); font-size: 1.1rem; max-width: 36ch; }
-.workspace-grid section + section { margin-top: 1.5rem; }
+.reports-page { display: grid; gap: 1.5rem; }
+.reports-page h1 { font-size: clamp(2rem, 5vw, 3.7rem); letter-spacing: -.065em; line-height: 1.05; }
+.reports-page header p { margin-top: .85rem; color: var(--muted); font-size: 1.1rem; }
+.reports-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: start; }
 .chat-draft label { display: block; font-weight: 700; margin-bottom: .5rem; }
 .klaro-field, .chat-draft textarea {
   width: 100%;
@@ -242,14 +242,11 @@ body {
 .draft-screenshot { width: 2.5rem; height: 2.5rem; flex: none; border-radius: .3rem; background: var(--raised) center / cover no-repeat; }
 .draft-attachments button { min-width: 44px; min-height: 44px; cursor: pointer; }
 .draft-attachments audio { flex-basis: 100%; max-width: 100%; margin-bottom: .4rem; }
-.klaro-result { margin-top: 1rem; border: 1px solid var(--line); border-radius: .65rem; padding: 1rem; background: var(--raised); }
-.klaro-result-match { color: var(--alert); background: var(--alert-bg); border-color: var(--alert-border); }
-.klaro-invalid { color: var(--danger); }
 .klaro-clerk { display: grid; align-content: start; justify-items: center; min-width: 0; }
 .klaro-clerk > * { max-width: 100%; }
 .klaro-clerk .cl-cardBox { max-width: 100%; }
 
 @media (max-width: 720px) {
-  .workspace-grid { grid-template-columns: 1fr; }
+  .reports-grid { grid-template-columns: minmax(0, 1fr); }
   .workspace-header nav { order: 3; flex-basis: 100%; }
 }
